@@ -13,7 +13,20 @@ const cayo = {
 }
 const puerto = { id: 'puerto-cangrejo-noviembre-2026', label: 'Noviembre 2026 · Reseñas relevadas', period: 'Noviembre 2026', file: 'puerto-cangrejo-noviembre-2026.html', pdfFile: 'puerto-cangrejo-noviembre-2026.pdf', score: 4.82, historicalScore: 4.5, reviews: 60, answered: null, positiveRate: 98.3, accent: '#9e1017', category: 'Reportes mensuales de encuestas de Google', summary: '60 reseñas, con promedio 4,82 y 98,3% positivas. Incluye todas las menciones al equipo.' }
 
+const jubilarse = {
+  id: 'consultora-jubilarse-noviembre-2026',
+  label: 'Noviembre 2026 · Reseñas de Google',
+  period: 'Noviembre 2026',
+  file: 'consultora-jubilarse-noviembre-2026.html',
+  pdfFile: 'consultora-jubilarse-noviembre-2026.pdf',
+  score: 4.86, historicalScore: 4.92, reviews: 7, answered: null, positiveRate: 100,
+  accent: '#344a40',
+  category: 'Reportes mensuales de encuestas de Google',
+  summary: 'Siete reseñas, promedio 4,86 y 100% positivas. Incluye cinco reseñas publicadas el 1 de diciembre por atenciones de noviembre.',
+}
+
 const updates = [
+  { previous: 'consultora-jubilarse-octubre-2026', report: jubilarse },
   { previous: 'cayo-coco-octubre-2026', report: cayo },
   { previous: 'puerto-cangrejo-octubre-2026', report: puerto }
 ]
