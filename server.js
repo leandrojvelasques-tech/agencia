@@ -1,7 +1,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { findAccess } = require('./private/reportAccess');
+const { findAccess } = require('./private/monthlyReportAccess');
 const { renderHomeWorkshop } = require('./lib/homeWorkshop');
 const { handleEventChat } = require('./lib/eventChatHttp');
 const handleRegistrationReader = require('./lib/eventRegistrationReader').createRegistrationHandler();

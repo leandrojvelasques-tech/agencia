@@ -1,4 +1,4 @@
-const { getReportLink } = require('../private/reportAccess')
+const { getReportLink } = require('../private/monthlyReportAccess')
 const { getBearerToken, verifyAdminSession } = require('./admin-auth')
 
 module.exports = async (req, res) => {

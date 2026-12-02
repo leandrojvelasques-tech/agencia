@@ -1,6 +1,6 @@
 const fs = require('fs')
 const path = require('path')
-const { findAccess } = require('../private/reportAccess')
+const { findAccess } = require('../private/monthlyReportAccess')
 
 function setPrivateHeaders(res) {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0')
