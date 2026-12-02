@@ -1,6 +1,6 @@
 const catalog = require('./reportAccess')
 
-const november = {
+const cayo = {
   id: 'cayo-coco-noviembre-2026',
   label: 'Noviembre 2026 · Reseñas relevadas',
   period: 'Noviembre 2026',
@@ -11,25 +11,34 @@ const november = {
   category: 'Reportes mensuales de encuestas de Google',
   summary: '50 reseñas relevadas, con promedio 4,76 y 96% positivas. Incluye las menciones al equipo y la estimación para llegar a 4,3 en Google.'
 }
-const previous = 'cayo-coco-octubre-2026'
+const puerto = { id: 'puerto-cangrejo-noviembre-2026', label: 'Noviembre 2026 · Reseñas relevadas', period: 'Noviembre 2026', file: 'puerto-cangrejo-noviembre-2026.html', pdfFile: 'puerto-cangrejo-noviembre-2026.pdf', score: 4.82, historicalScore: 4.5, reviews: 60, answered: null, positiveRate: 98.3, accent: '#9e1017', category: 'Reportes mensuales de encuestas de Google', summary: '60 reseñas, con promedio 4,82 y 98,3% positivas. Incluye todas las menciones al equipo.' }
+
+const updates = [
+  { previous: 'cayo-coco-octubre-2026', report: cayo },
+  { previous: 'puerto-cangrejo-octubre-2026', report: puerto }
+]
 
 function findAccess(token) {
   const access = catalog.findAccess(token)
-  if (!access || !access.reports.some(report => report.id === previous)) return access
-  return { ...access, reports: [november, ...access.reports] }
+  if (!access) return null
+  const update = updates.find(({ previous }) => access.reports.some(item => item.id === previous))
+  if (!update || access.reports.some(item => item.id === update.report.id)) return access
+  return { ...access, reports: [update.report, ...access.reports] }
 }
 
 function getReportLink(id, baseUrl) {
-  if (id !== november.id) return catalog.getReportLink(id, baseUrl)
-  const link = catalog.getReportLink(previous, baseUrl)
-  return link && link.slice(0, -previous.length) + november.id
+  const update = updates.find(({ report }) => report.id === id)
+  if (!update) return catalog.getReportLink(id, baseUrl)
+  const link = catalog.getReportLink(update.previous, baseUrl)
+  return link && link.slice(0, -update.previous.length) + id
 }
 
 function getAdminReports() {
   const reports = catalog.getAdminReports()
-  const index = reports.findIndex(report => report.id === previous)
-  if (index !== -1) {
-    const { file, label, ...summary } = november
+  for (const { previous, report } of updates) {
+    const index = reports.findIndex(item => item.id === previous)
+    if (index < 0 || reports.some(item => item.id === report.id)) continue
+    const { file, label, ...summary } = report
     reports.splice(index, 0, { ...summary, client: reports[index].client })
   }
   return reports
