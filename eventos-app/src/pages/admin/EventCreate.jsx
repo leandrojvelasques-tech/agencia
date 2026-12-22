@@ -85,6 +85,7 @@ export default function EventCreate() {
     max_capacity_virtual: '',
     banner_url: '',
     official_banner_url: '',
+    home_banner_url: '',
     client_logo_url: '',
     registration_variant: 'council',
     landing_template: 'standard',
@@ -115,6 +116,8 @@ export default function EventCreate() {
   const [saved, setSaved] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const [uploadingHome, setUploadingHome] = useState(false)
+  const [homeError, setHomeError] = useState('')
   const [uploadingOfficial, setUploadingOfficial] = useState(false)
   const [uploadOfficialError, setUploadOfficialError] = useState('')
   const [uploadingOrganizerLogo, setUploadingOrganizerLogo] = useState(false)
@@ -440,6 +443,25 @@ export default function EventCreate() {
     }
   }
 
+  const uploadHomeBanner = async file => {
+    if (!file) return
+    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type]
+    if (!ext || file.size > 5242880) return setHomeError('Elegí una imagen JPG, PNG o WebP de hasta 5 MB.')
+    setHomeError('')
+    setUploadingHome(true)
+    try {
+      const name = 'home-' + generateUUID() + '.' + ext
+      const bucket = supabase.storage.from('banners')
+      const { error } = await bucket.upload(name, file, { contentType: file.type })
+      if (error) throw error
+      update('home_banner_url', bucket.getPublicUrl(name).data.publicUrl)
+    } catch (err) {
+      setHomeError('No se pudo cargar el banner. ' + err.message)
+    } finally {
+      setUploadingHome(false)
+    }
+  }
+
   const handleOfficialBannerUpload = async (file) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
@@ -693,6 +715,7 @@ export default function EventCreate() {
   }
 
   const handleSave = async (options = { redirect: true }) => {
+    if (uploadingHome) return setSaveError('Esperá a que termine de subir el banner para Home.')
     if (!eventSlug) return setSaveError('Ingresá un nombre o un enlace válido.')
     console.log('Iniciando guardado...', { options, form })
     setSaveError('')
@@ -823,6 +846,7 @@ export default function EventCreate() {
   }
 
   const handlePreview = async () => {
+    if (uploadingHome) return setSaveError('Esperá a que termine de subir el banner para Home.')
     if (!eventSlug) return setSaveError('Ingresá un nombre o un enlace válido.')
     setSaveError('')
     if (!form.title || !form.event_date) {
@@ -2155,6 +2179,21 @@ export default function EventCreate() {
                   ))}
               </select>
             </div>
+
+            <section className="space-y-3 border-t border-gray-200 pt-5">
+              <label htmlFor="home-art" className="block text-sm font-bold">Banner para Home</label>
+              <p className="text-xs text-gray-600">Horizontal 16:10 · 1600 × 1000 px recomendado. Solo se usa en Novedades. Sin imagen se usa el banner del evento.</p>
+              {form.home_banner_url && (
+                <div className="max-w-sm">
+                  <img src={form.home_banner_url} alt="Vista previa en la portada" className="aspect-[8/5] w-full rounded-xl object-cover" />
+                  <button type="button" className="btn-ghost mt-2" disabled={uploadingHome} onClick={() => update('home_banner_url', '')}>Quitar banner de Home</button>
+                </div>
+              )}
+              <input type="file" id="home-art" accept="image/jpeg,image/png,image/webp" className="form-input" disabled={uploadingHome}
+                onChange={e => { const file = e.target.files[0]; e.target.value = ''; uploadHomeBanner(file) }} />
+              {uploadingHome && <p role="status">Subiendo imagen…</p>}
+              {homeError && <p role="alert" className="text-sm text-red-700">{homeError}</p>}
+            </section>
 
             {/* Banner Oficial (1080x1350) Upload */}
             <div className="space-y-4 pt-5 border-t border-[var(--color-deep-green)]/8">
