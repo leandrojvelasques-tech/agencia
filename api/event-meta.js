@@ -100,8 +100,8 @@ module.exports = async (req, res) => {
     }
 
     // ─── Case B: Event registration/landing/report meta ───
-    if (slug) {
-      const apiUrl = `${supabaseUrl}/rest/v1/events?or=(slug.eq.${slug},private_link_token.eq.${slug})&select=*`;
+    if (slug && /^[a-zA-Z0-9_-]+$/.test(slug)) {
+      const apiUrl = `${supabaseUrl}/rest/v1/events?or=(and(is_public.eq.true,or(slug.eq.${slug},slug_history.cs.{${slug}})),private_link_token.eq.${slug})&select=title,description_short`;
       const response = await safeFetch(apiUrl, {
         headers: {
           'apikey': supabaseKey,

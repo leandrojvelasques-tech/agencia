@@ -111,16 +111,17 @@ export const useStore = create((set, get) => ({
   },
 
   getEventBySlug: async (slug) => {
+    if (!/^[a-zA-Z0-9_-]+$/.test(slug)) return null
     const { data, error } = await supabase
       .from('events')
       .select('*, event_materials(*)')
-      .or(`and(slug.eq.${slug},is_public.eq.true),private_link_token.eq.${slug}`)
+      .or(`and(is_public.eq.true,or(slug.eq.${slug},slug_history.cs.{${slug}})),private_link_token.eq.${slug}`)
       .single()
     return data
   },
 
   createEvent: async (eventData) => {
-    const slug = eventData.title
+    const slug = (eventData.slug || eventData.title)
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
     const { data, error } = await supabase
@@ -156,7 +157,7 @@ export const useStore = create((set, get) => ({
     // se copian porque pertenecen exclusivamente al registro original.
     const eventData = { ...source }
     const eventMaterials = eventData.event_materials || []
-    ;['event_materials', 'id', 'created_at', 'updated_at', 'slug', 'status', 'private_link_token', 'attendance_link_token']
+    ;['event_materials', 'id', 'created_at', 'updated_at', 'slug', 'slug_history', 'status', 'private_link_token', 'attendance_link_token']
       .forEach(field => delete eventData[field])
 
     const result = await get().createEvent({
