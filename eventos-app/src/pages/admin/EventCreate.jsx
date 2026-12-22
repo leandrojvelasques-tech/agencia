@@ -89,6 +89,7 @@ export default function EventCreate() {
     registration_variant: 'council',
     landing_template: 'standard',
     video_url: '',
+    slug: '',
     is_public: true,
     show_on_home: false,
     live_link: '',
@@ -543,6 +544,9 @@ export default function EventCreate() {
     }
   }, [id])
 
+  const slugLocked = ['agentes-de-inteligencia-artificial-en-ciencias-economicas-2026', 'chatgpt-work-de-0-a-100-noviembre-2026'].includes(existingEvent?.slug)
+  const eventSlug = (form.slug || form.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   const update = (field, value) => setForm(prev => ({ ...prev, [field]: value }))
 
   const handleClientChange = (clientId) => {
@@ -689,6 +693,7 @@ export default function EventCreate() {
   }
 
   const handleSave = async (options = { redirect: true }) => {
+    if (!eventSlug) return setSaveError('Ingresá un nombre o un enlace válido.')
     console.log('Iniciando guardado...', { options, form })
     setSaveError('')
     setSaved(false)
@@ -701,7 +706,8 @@ export default function EventCreate() {
     // Separamos materiales y limpiamos datos para el update de la tabla 'events'
     // IMPORTANTE: Eliminamos campos que NO existen en la DB o son restringidos
     const { 
-      event_materials, 
+      slug_history: _history,
+      event_materials,
       id: _, 
       created_at: __, 
       updated_at: ___,
@@ -713,7 +719,9 @@ export default function EventCreate() {
     const firstDate = form.offered_dates && form.offered_dates.length > 0 ? form.offered_dates[0] : form.event_date;
     
     const data = { 
-      ...eventData, 
+      ...eventData,
+      slug: eventSlug,
+      show_on_home: eventData.is_public !== false && Boolean(eventData.show_on_home),
       event_date: firstDate,
       // client_id es UUID nullable: el selector vacío debe persistirse como null,
       // nunca como la cadena vacía que PostgreSQL no puede convertir a uuid.
@@ -735,6 +743,7 @@ export default function EventCreate() {
         
         if (updateResult && updateResult.success === false) {
           console.error('Error retornado por updateEvent:', updateResult.error)
+          if (updateResult.error?.code === '23505') throw new Error('Ese enlace ya está en uso. Elegí otro enlace personalizado.')
           throw new Error('No se pudo actualizar el evento: ' + (updateResult.error?.message || 'Error desconocido'))
         }
         
@@ -749,7 +758,7 @@ export default function EventCreate() {
           const errMsg = newEventResult?.error?.message || newEventResult?.error?.details || 'Error desconocido';
           const code = newEventResult?.error?.code;
           if (code === '23505') {
-             throw new Error('Ya existe un evento con este título. El título debe ser único para generar una URL única.');
+             throw new Error('Ese enlace ya está en uso. Elegí otro enlace personalizado.');
           }
           throw new Error(`Error en base de datos: ${errMsg}`);
         }
@@ -814,6 +823,7 @@ export default function EventCreate() {
   }
 
   const handlePreview = async () => {
+    if (!eventSlug) return setSaveError('Ingresá un nombre o un enlace válido.')
     setSaveError('')
     if (!form.title || !form.event_date) {
       setSaveError('Para ver la vista previa, debés al menos ingresar un título y la fecha en las primeras etapas.')
@@ -823,7 +833,8 @@ export default function EventCreate() {
     setLoading(true)
     
     const { 
-      event_materials, 
+      slug_history: _history,
+      event_materials,
       id: _, 
       created_at: __, 
       updated_at: ___,
@@ -835,7 +846,9 @@ export default function EventCreate() {
     const firstDate = form.offered_dates && form.offered_dates.length > 0 ? form.offered_dates[0] : form.event_date;
     
     const data = { 
-      ...eventData, 
+      ...eventData,
+      slug: eventSlug,
+      show_on_home: eventData.is_public !== false && Boolean(eventData.show_on_home),
       event_date: firstDate,
       status: existingEvent?.status || form.status || 'draft',
       max_capacity_presencial: (eventData.max_capacity_presencial || eventData.max_capacity_presencial === 0 || eventData.max_capacity_presencial === '0') ? Number(eventData.max_capacity_presencial) : null,
@@ -846,9 +859,10 @@ export default function EventCreate() {
     try {
       let savedSlug = form.is_public === false ? form.private_link_token : form.slug
       if (existingEvent) {
-        await updateEvent(existingEvent.id, data)
+        const saved = await updateEvent(existingEvent.id, data)
+        if (!saved.success) throw new Error(saved.error?.code === '23505' ? 'Ese enlace ya está en uso.' : saved.error?.message || 'No se pudo guardar.')
         targetEventId = existingEvent.id
-        savedSlug = existingEvent.is_public === false ? existingEvent.private_link_token : existingEvent.slug
+        savedSlug = saved.data.is_public === false ? saved.data.private_link_token : saved.data.slug
       } else {
         const newEventResult = await createEvent(data)
         if (newEventResult && newEventResult.success) {
@@ -1184,10 +1198,10 @@ export default function EventCreate() {
               <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">Visibilidad en la web *</label>
               <div className="flex gap-3">
                 {[
-                  { value: true, label: '🌍 Público', desc: 'Se muestra en el Home (puedes cerrar inscripciones en el Paso 3)' },
-                  { value: false, label: '🔒 Privado', desc: 'Solo acceso por link' },
+                  { value: true, label: '🌍 Público', desc: 'Usa el enlace personalizado. Elegí abajo si aparece en la portada.' },
+                  { value: false, label: '🔒 Privado', desc: 'Solo con el enlace privado. No aparece en la portada.' },
                 ].map(opt => (
-                  <button key={opt.value.toString()} type="button" onClick={() => update('is_public', opt.value)}
+                  <button key={opt.value.toString()} type="button" onClick={() => setForm(prev => ({ ...prev, is_public: opt.value, show_on_home: opt.value && prev.show_on_home }))}
                     className={`flex-1 p-3 rounded-[var(--radius-premium)] text-left border-2 transition-all ${
                       form.is_public === opt.value
                         ? 'border-[var(--color-deep-green)] bg-[var(--color-deep-green)]/5'
@@ -1200,13 +1214,13 @@ export default function EventCreate() {
               </div>
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">Destacar en Home (Para eventos finalizados)</label>
-              <div class="flex gap-3">
+              <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">Destacar en Home</label>
+              <div className="flex gap-3">
                 {[
-                  { value: true, label: '⭐ Destacar', desc: 'Se muestra en el carrusel de Charlas y Talleres' },
+                  { value: true, label: '⭐ Destacar', desc: 'Se muestra en Novedades mientras esté publicado y tenga fechas vigentes.' },
                   { value: false, label: 'No destacar', desc: 'No se muestra en el carrusel' },
                 ].map(opt => (
-                  <button key={opt.value.toString()} type="button" onClick={() => update('show_on_home', opt.value)}
+                  <button key={opt.value.toString()} type="button" disabled={opt.value && !form.is_public} onClick={() => update('show_on_home', opt.value)}
                     className={`flex-1 p-3 rounded-[var(--radius-premium)] text-left border-2 transition-all ${
                       form.show_on_home === opt.value
                         ? 'border-[var(--color-deep-green)] bg-[var(--color-deep-green)]/5'
@@ -1221,6 +1235,14 @@ export default function EventCreate() {
             <div>
               <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">Nombre del evento *</label>
               <input className="form-input" placeholder="Ej: Inteligencia Artificial para Profesionales" value={form.title} onChange={e => update('title', e.target.value)} />
+              <label htmlFor="event-slug" className="block mt-4 mb-2 text-sm font-bold">Enlace personalizado (slug)</label>
+              <input id="event-slug" className="form-input" maxLength={120} disabled={slugLocked}
+                placeholder={eventSlug || 'nombre-del-evento'} value={form.slug || ''}
+                onChange={e => update('slug', e.target.value)} />
+              <p className="mt-2 text-xs break-all">
+                {form.is_public ? window.location.origin + '/evento/' + (eventSlug || '…') : 'Al ser privado, se comparte con su enlace privado.'}
+              </p>
+              {slugLocked && <p className="text-xs">Esta edición usa una plantilla específica vinculada al enlace original.</p>}
             </div>
             <div>
               <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">Subtítulo <span className="normal-case text-[var(--color-dark-gray)]/30">(opcional)</span></label>
