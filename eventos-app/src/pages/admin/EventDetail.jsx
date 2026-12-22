@@ -385,7 +385,7 @@ export default function EventDetail() {
   return (
     <div className="max-w-5xl mx-auto">
       {/* Back + Title */}
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex flex-wrap items-center gap-3 mb-6">
         <Link to="/admin/eventos" className="btn-ghost !p-2">
           <span className="material-symbols-outlined text-xl">arrow_back</span>
         </Link>
@@ -397,9 +397,19 @@ export default function EventDetail() {
             </span>
             <span className="badge badge-gray">{event.type === 'charla' ? 'Charla' : 'Taller'}</span>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight truncate">{event.title}</h1>
+          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight break-words">{event.title}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full">
+          <a href={eventUrl + '?preview=true'} target="_blank" rel="noopener noreferrer" className="btn-primary">
+            <span className="material-symbols-outlined text-lg">visibility</span>
+            Vista previa
+          </a>
+          {['self', 'both'].includes(event.registration_mode) && (
+            <a href={eventUrl + '/inscripcion?preview=true'} target="_blank" rel="noopener noreferrer" className="btn-ghost">
+              <span className="material-symbols-outlined text-lg">assignment</span>
+              Ver formulario
+            </a>
+          )}
           {event.has_satisfaction_survey && (
             <button 
               onClick={handleSendSatisfactionSurvey} 
@@ -484,7 +494,7 @@ export default function EventDetail() {
             <span className="material-symbols-outlined text-xl text-[var(--color-deep-green)]">schedule</span>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/50 mb-1">Horario</p>
-              <p className="text-sm font-semibold">{event.start_time} hs · {event.duration_minutes} min</p>
+              <p className="text-sm font-semibold">{event.start_time?.slice(0, 5)} h · {event.duration_minutes} min</p>
             </div>
           </div>
           <div className="flex items-start gap-3">
@@ -507,6 +517,9 @@ export default function EventDetail() {
             <span className="material-symbols-outlined text-lg text-[var(--color-deep-green)]/50">location_on</span>
             <p className="text-sm font-medium text-[var(--color-dark-gray)]/60">Lugar / Dirección: <span className="font-semibold text-[var(--color-dark-gray)]">{event.location}</span></p>
           </div>
+        )}
+        {event.prices?.length === 1 && event.prices[0]?.price && (
+          <p className="mt-4 text-sm font-semibold text-[var(--color-deep-green)]">Precio: {event.prices[0].price}</p>
         )}
         {event.description_short && (
           <p className="mt-6 pt-6 border-t border-[var(--color-deep-green)]/8 text-sm text-[var(--color-dark-gray)]/70 leading-relaxed">
