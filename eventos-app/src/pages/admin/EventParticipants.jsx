@@ -374,6 +374,8 @@ export default function EventParticipants() {
 
     const headers = ['Nombre', 'Apellido', 'Email', 'Telefono', 'Fecha Elegida', 'Modalidad', 'Fecha Registro']
     const novemberExport = event.slug === NOVEMBER_WORKSHOP_SLUG
+    const locationExport = !novemberExport && (event.registration_location || registrations.some(r => r.survey_responses?.ciudad && r.survey_responses?.provincia))
+    if (locationExport) headers.push('Provincia', 'Ciudad')
     if (novemberExport) headers.push('Provincia', 'Ciudad', 'Ocupación', 'Herramientas IA', 'Otra herramienta IA', 'Suscripción IA paga', 'Arancel', 'Fecha de arancel', 'Descuento estudiantil solicitado')
     surveyQuestions.forEach(q => headers.push(q.label))
 
@@ -388,6 +390,7 @@ export default function EventParticipants() {
         r.registered_at ? format(new Date(r.registered_at), "yyyy-MM-dd HH:mm", { locale: es }) : ''
       ]
 
+      if (locationExport) row.push(r.survey_responses?.provincia || '', r.survey_responses?.ciudad || '')
       if (novemberExport) {
         const answers = r.survey_responses || {}
         row.push(answers.provincia || '', answers.ciudad || '', answers.profesion || '', (answers.herramientas_ia || []).join(' / '), answers.otra_herramienta_ia || '', answers.suscripcion_ia_paga || '', answers.price_amount ?? '', answers.price_applied_date || '', answers.student_discount_requested ? 'Sí' : 'No')

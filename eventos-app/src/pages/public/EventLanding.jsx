@@ -1,3 +1,4 @@
+import EventRegister from './EventRegister'
 import { useParams, Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { useStore } from '../../store/useStore'
@@ -133,6 +134,11 @@ export default function EventLanding() {
   const canRegister = (isPreview || (event.status === 'published' && event.registrations_open !== false)) && !isPastEvent && (event.registration_mode === 'self' || event.registration_mode === 'both')
   const publicMeetLink = !isPastEvent ? getPublicMeetLink(event) : ''
 
+  const inline = canRegister && event.registration_inline
+  const free = event.prices?.length > 0 && event.prices.every(item =>
+    /^(gratis|gratuito|sin cargo|\$?\s*0(?:[.,]00)?)$/i.test(String(item.price).trim())
+  )
+
   const materials = event.event_materials?.filter(m => m.type !== 'image') || []
   const photos = event.event_materials?.filter(m => m.type === 'image') || []
 
@@ -140,11 +146,16 @@ export default function EventLanding() {
     <div className="min-h-screen bg-[var(--color-refined-gray)]">
       {/* Header */}
       <header className="glass-nav sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-6 flex items-center h-16">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 flex items-center gap-2 h-16">
           <a href="https://www.leandrovelasques.com.ar" target="_blank" rel="noreferrer" className="flex items-center gap-2">
             <img src="https://www.leandrovelasques.com.ar/logo_triskel.png" alt="Logo" className="h-7 w-auto" style={{ mixBlendMode: 'multiply' }} />
-            <span className="font-heading font-extrabold text-[var(--color-deep-green)] text-sm tracking-tight">LEANDRO VELASQUES</span>
+            <span className={`font-heading font-extrabold text-[var(--color-deep-green)] text-sm tracking-tight ${inline ? 'hidden sm:inline' : ''}`}>LEANDRO VELASQUES</span>
           </a>
+          {inline && (
+            <a href="#inscripcion" className="ml-auto shrink-0 rounded-full bg-[#b74b00] px-3 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm text-white font-bold hover:bg-[#913c00] focus-visible:outline-2 focus-visible:outline-offset-2">
+              {free ? 'Reservá tu lugar gratis' : 'Reservá tu lugar'} <span aria-hidden="true">↓</span>
+            </a>
+          )}
         </div>
       </header>
 
@@ -437,6 +448,12 @@ export default function EventLanding() {
           </div>
         )}
 
+        {inline && (
+          <section id="inscripcion" tabIndex={-1} aria-label="Inscripción" className="scroll-mt-20 mb-8">
+            <EventRegister key={event.id} embeddedEvent={event} />
+          </section>
+        )}
+
         {/* Requisitos del Evento */}
         {event.requirements && (
           <div className="card p-6 mb-8 bg-amber-50/60 border border-amber-300/30">
@@ -555,7 +572,7 @@ export default function EventLanding() {
         )}
 
         {/* CTA */}
-        {canRegister && !publicMeetLink && (
+        {canRegister && !inline && !publicMeetLink && (
           <div className="text-center py-6">
             <Link to={registrationPath} className="btn-primary !text-lg !px-10 !py-5">
               <span className="material-symbols-outlined text-2xl">how_to_reg</span>
@@ -564,7 +581,7 @@ export default function EventLanding() {
           </div>
         )}
 
-        {publicMeetLink && (
+        {publicMeetLink && !inline && (
           <div className="text-center py-6">
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {canRegister && (

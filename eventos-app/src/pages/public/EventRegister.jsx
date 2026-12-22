@@ -9,7 +9,7 @@ import { getArgentinaDateKey, getApplicablePriceTier, isDateBasedPriceSchedule, 
 import NovemberWorkshopRegistration from './NovemberWorkshopRegistration'
 import AgentsEventPage from './AgentsEventPage'
 import { AGENTS_EVENT_SLUG } from '../../lib/agentsEvent'
-import { NOVEMBER_WORKSHOP_SLUG } from '../../lib/novemberRegistration'
+import { ARGENTINA_PROVINCES, NOVEMBER_WORKSHOP_SLUG } from '../../lib/novemberRegistration'
 
 const formatEventDate = (dateStr) => {
   const parts = dateStr.split('-')
@@ -18,7 +18,62 @@ const formatEventDate = (dateStr) => {
   return formatted.charAt(0).toUpperCase() + formatted.slice(1)
 }
 
-export default function EventRegister() {
+const chubutCities = [
+  'Comodoro Rivadavia', 'Dolavon', 'El Hoyo', 'Epuyén', 'Esquel', 'Gaiman',
+  'Gobernador Costa', 'Lago Puelo', 'Puerto Madryn', 'Rada Tilly', 'Rawson',
+  'Sarmiento', 'Trelew', 'Trevelin'
+]
+
+function LocationFields({ survey, setSurvey }) {
+  const [choice, setChoice] = useState('')
+  const chubut = survey.provincia === 'Chubut'
+  const setCity = ciudad => setSurvey(prev => ({ ...prev, ciudad }))
+  const labelStyle = 'block text-xs font-bold uppercase tracking-wider text-[var(--color-deep-green)]'
+  return (
+    <>
+      <label className={labelStyle}>
+        Provincia *
+        <select required className="form-input mt-2 normal-case tracking-normal" value={survey.provincia || ''}
+          onChange={e => {
+            const provincia = e.target.value
+            setChoice('')
+            setSurvey(prev => ({ ...prev, provincia, ciudad: '' }))
+          }}>
+          <option value="">Elegí tu provincia</option>
+          {ARGENTINA_PROVINCES.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      {chubut && (
+        <label className={labelStyle}>
+          Ciudad *
+          <select required className="form-input mt-2 normal-case tracking-normal" value={choice}
+            onChange={e => {
+              const city = e.target.value
+              setChoice(city)
+              setCity(city === 'other' ? '' : city)
+            }}>
+            <option value="">Elegí tu ciudad</option>
+            {chubutCities.map(city => <option key={city} value={city}>{city}</option>)}
+            <option value="other">Otra localidad</option>
+          </select>
+        </label>
+      )}
+      {(!chubut || choice === 'other') && (
+        <label className={labelStyle}>
+          {chubut ? 'Nombre de la localidad' : 'Ciudad'} *
+          <input className="form-input mt-2 normal-case tracking-normal" required disabled={!survey.provincia}
+            maxLength={100} autoComplete="address-level2" placeholder="Escribí tu ciudad o localidad"
+            value={survey.ciudad || ''} onChange={e => setCity(e.target.value)} />
+        </label>
+      )}
+    </>
+  )
+}
+
+export default function EventRegister({ embeddedEvent = null }) {
+  const embedded = Boolean(embeddedEvent)
+  const Container = embedded ? 'div' : 'main'
+  const Heading = embedded ? 'h2' : 'h1'
   const { slug } = useParams()
   const navigate = useNavigate()
   const { getEventBySlug, selfRegister } = useStore()
@@ -136,7 +191,7 @@ export default function EventRegister() {
   useEffect(() => {
     async function loadEvent() {
       setLoadingEvent(true)
-      const data = await getEventBySlug(slug)
+      const data = embeddedEvent || await getEventBySlug(slug)
       setEvent(data)
       if (data) {
         // Fetch current registration counts
@@ -154,13 +209,14 @@ export default function EventRegister() {
       setLoadingEvent(false)
     }
     loadEvent()
-  }, [slug])
+  }, [slug, embeddedEvent])
 
   const hasPresencial = event && event.max_capacity_presencial !== 0 && event.max_capacity_presencial !== '0' && event.max_capacity_presencial !== 0.0
   const hasVirtual = event && event.max_capacity_virtual !== 0 && event.max_capacity_virtual !== '0' && event.max_capacity_virtual !== 0.0
   const usesDatePricing = isDateBasedPriceSchedule(event?.prices)
   const activePriceTier = usesDatePricing ? getApplicablePriceTier(event.prices) : null
   const isCompanyRegistration = event?.registration_variant === 'company'
+  const locationFields = isCompanyRegistration && event?.registration_location
   const publicMeetLink = getPublicMeetLink(event)
 
   const availableDates = event && event.offered_dates && event.offered_dates.length > 0 ? event.offered_dates : (event ? [event.event_date] : [])
@@ -283,6 +339,7 @@ export default function EventRegister() {
     setSearchResults(filtered.slice(0, 10))
   }, [searchQuery, matriculadosList])
 
+  if (loadingEvent && embedded) return <p role="status">Cargando formulario…</p>
   if (loadingEvent) {
     return <div className="min-h-screen flex items-center justify-center p-4">Cargando...</div>
   }
@@ -321,6 +378,7 @@ export default function EventRegister() {
   const allDatesFull = availableDates.length > 0 && availableDates.every(d => isDatePresencialFull(d) && isDateVirtualFull(d))
 
   // Check if all offered quotas are full across all dates
+  if (allDatesFull && embedded) return <p className="card p-5 text-center font-bold">Cupos agotados</p>
   if (allDatesFull) {
     return (
       <div className="min-h-screen bg-[var(--color-refined-gray)] flex items-center justify-center p-4">
@@ -355,7 +413,12 @@ export default function EventRegister() {
       }
     }
 
-    if (isCompanyRegistration && !survey.puesto_actual?.trim()) {
+    if (locationFields && (!ARGENTINA_PROVINCES.includes(survey.provincia) || !survey.ciudad?.trim())) {
+      setError('Elegí tu provincia y completá tu ciudad.')
+      return
+    }
+
+    if (isCompanyRegistration && !locationFields && !survey.puesto_actual?.trim()) {
       setError('El campo Puesto actual / tareas que realizás es obligatorio')
       return
     }
@@ -447,7 +510,7 @@ export default function EventRegister() {
     const isChubutMat = cat === 'matriculado_chubut';
     const isOtroMat = cat === 'matriculado_otro';
     const surveyResponses = isCompanyRegistration
-      ? { puesto_actual: survey.puesto_actual.trim(), ...survey }
+      ? (locationFields ? { ...survey, ciudad: survey.ciudad.trim() } : { ...survey, puesto_actual: survey.puesto_actual.trim() })
       : {
           profesion: survey.profesion,
           profesion_carrera: survey.profesion_carrera || null,
@@ -468,8 +531,11 @@ export default function EventRegister() {
 
     if (usesDatePricing) Object.assign(surveyResponses, { pricing_mode: 'date', price_concept: activePriceTier.concept, price_amount: Number(String(activePriceTier.price).replace(/[^0-9]/g, '')), price_applied_date: getArgentinaDateKey() })
 
+    const participant = locationFields
+      ? { first_name: form.first_name, last_name: form.last_name, email: form.email, selected_date: form.selected_date }
+      : form
     const result = await selfRegister(slug, {
-      ...form,
+      ...participant,
       attendance_mode: isCompanyRegistration ? 'virtual' : form.attendance_mode,
       survey_responses: surveyResponses,
       payment_receipt_url: paymentReceiptUrl || null,
@@ -484,19 +550,19 @@ export default function EventRegister() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-refined-gray)]">
-      <header className="glass-nav sticky top-0 z-30">
+    <div className={embedded ? '' : 'min-h-screen bg-[var(--color-refined-gray)]'}>
+      {!embedded && <header className="glass-nav sticky top-0 z-30">
         <div className="max-w-3xl mx-auto px-6 flex items-center h-16">
           <Link to={`/evento/${slug}`} className="flex items-center gap-2 text-[var(--color-dark-gray)]/60 hover:text-[var(--color-deep-green)] transition-colors">
             <span className="material-symbols-outlined text-xl">arrow_back</span>
             <span className="text-sm font-semibold">Volver al evento</span>
           </Link>
         </div>
-      </header>
+      </header>}
 
-      <main className="max-w-lg mx-auto px-6 py-8 lg:py-12 animate-fade-in">
+      <Container className={embedded ? 'max-w-xl mx-auto py-3' : 'max-w-lg mx-auto px-6 py-8 lg:py-12 animate-fade-in'}>
         <div className="text-center mb-8">
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight mb-2">Inscripción</h1>
+          <Heading className="text-2xl lg:text-3xl font-extrabold tracking-tight mb-2">Inscripción</Heading>
           {event.client_logo_url && <img src={event.client_logo_url} alt={event.organizer || 'Organización'} className="mx-auto mb-4 h-14 w-auto object-contain" />}
           <p className="text-sm text-[var(--color-dark-gray)]/60 font-medium">{event.title}</p>
         </div>
@@ -522,7 +588,7 @@ export default function EventRegister() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">Nombre *</label>
-              <input className="form-input" placeholder="Tu nombre" value={form.first_name} onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))} required autoFocus />
+              <input className="form-input" placeholder="Tu nombre" value={form.first_name} onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))} required autoFocus={!embedded} />
             </div>
 
             <div>
@@ -537,6 +603,8 @@ export default function EventRegister() {
             </label>
             <input type="email" className="form-input" placeholder="tu@email.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
           </div>
+
+          {locationFields && <LocationFields survey={survey} setSurvey={setSurvey} />}
 
           {!isCompanyRegistration && <div>
             <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">
@@ -686,7 +754,7 @@ export default function EventRegister() {
           )}
 
           {/* Identificación profesional o puesto para eventos internos */}
-          {isCompanyRegistration ? (
+          {locationFields ? null : isCompanyRegistration ? (
             <div className="border-t border-[var(--color-deep-green)]/8 pt-5 mt-5 space-y-2">
               <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 mb-2 block">
                 PUESTO ACTUAL / TAREAS QUE REALIZÁS *
@@ -1293,7 +1361,7 @@ export default function EventRegister() {
             </p>
           </div>
         )}
-      </main>
+      </Container>
     </div>
   )
 }

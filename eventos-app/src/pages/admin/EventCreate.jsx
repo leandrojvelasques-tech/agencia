@@ -79,6 +79,8 @@ export default function EventCreate() {
     duration_minutes: 120,
     agenda: [{ title: 'Clase 1', start_time: '', end_time: '', break_duration: 0, blocks: [{ title: 'Bloque 1', description: '' }] }],
     registration_mode: 'both',
+    registration_inline: false,
+    registration_location: false,
     max_capacity_presencial: '',
     max_capacity_virtual: '',
     banner_url: '',
@@ -1826,6 +1828,29 @@ export default function EventCreate() {
 
         {step === 2 && (
           <div className="space-y-5">
+            {form.registration_mode !== 'manual' && form.landing_template !== 'chatgpt-work' && (
+              <fieldset className="card p-4 space-y-4">
+                <legend className="font-bold text-sm px-1">Formulario de inscripción</legend>
+                <label className="block text-sm font-semibold">
+                  Dónde se muestra
+                  <select className="form-input mt-2" value={form.registration_inline ? 'inline' : 'page'}
+                    onChange={e => update('registration_inline', e.target.value === 'inline')}>
+                    <option value="inline">Integrado en la página del evento</option>
+                    <option value="page">En una página aparte</option>
+                  </select>
+                </label>
+                {form.registration_variant === 'company' && (
+                  <label className="block text-sm font-semibold">
+                    Datos después del correo electrónico
+                    <select className="form-input mt-2" value={form.registration_location ? 'location' : 'role'}
+                      onChange={e => update('registration_location', e.target.value === 'location')}>
+                      <option value="role">Puesto actual o tareas</option>
+                      <option value="location">Provincia y ciudad</option>
+                    </select>
+                  </label>
+                )}
+              </fieldset>
+            )}
             {/* Estado de Inscripciones */}
             <div className="space-y-4 pt-2 border-t border-[var(--color-deep-green)]/8">
               <label className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/60 block">Estado de la Inscripción</label>
@@ -1833,7 +1858,7 @@ export default function EventCreate() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-bold text-[var(--color-dark-gray)]">Inscripciones Abiertas</p>
-                    <p className="text-[10px] text-[var(--color-dark-gray)]/50">Muestra un cartel de "Inscripciones abiertas" en la portada del evento</p>
+                    <p className="text-[10px] text-[var(--color-dark-gray)]/50">Permite recibir inscripciones una vez publicado el evento.</p>
                   </div>
                   <button
                     type="button"
