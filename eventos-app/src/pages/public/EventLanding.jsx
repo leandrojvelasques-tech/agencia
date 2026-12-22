@@ -1,3 +1,4 @@
+import EventVideos from '../../components/EventVideos'
 import EventRegister from './EventRegister'
 import { useParams, Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
@@ -625,6 +626,7 @@ export default function EventLanding() {
             <EventRegister key={event.id} embeddedEvent={event} />
           </section>
         )}
+        <EventVideos key={event.id} value={event.related_videos} />
       </main>
 
       {/* Footer */}
