@@ -340,6 +340,7 @@ export default function EventRegister() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isPreview) return
     setError('')
 
     if (!form.first_name || !form.last_name || !form.email || (!isCompanyRegistration && (!form.phone || !form.attendance_mode))) {
@@ -512,6 +513,11 @@ export default function EventRegister() {
           </div>
         )}
 
+        {isPreview && (
+          <p role="status" className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+            Vista previa. Podés probar los campos sin enviar datos ni reservar un lugar.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="card p-6 lg:p-8 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
@@ -1074,7 +1080,7 @@ export default function EventRegister() {
                         type="button"
                         onClick={() => document.getElementById(`${kind}-academic-document`)?.click()}
                         className="btn-secondary !py-2 !px-3.5 !text-xs flex items-center gap-1.5 cursor-pointer"
-                        disabled={uploadingAcademicDocument === kind}
+                        disabled={isPreview || uploadingAcademicDocument === kind}
                       >
                         <span className="material-symbols-outlined text-base">cloud_upload</span>
                         {uploadingAcademicDocument === kind ? 'Subiendo...' : `Adjuntar ${label}`}
@@ -1166,7 +1172,7 @@ export default function EventRegister() {
                     type="button"
                     onClick={() => document.getElementById('payment-receipt-file')?.click()}
                     className="btn-secondary !py-2 !px-3.5 !text-xs flex items-center gap-1.5 cursor-pointer"
-                    disabled={uploadingReceipt}
+                    disabled={isPreview || uploadingReceipt}
                   >
                     <span className="material-symbols-outlined text-base">cloud_upload</span>
                     {uploadingReceipt ? 'Subiendo...' : 'Subir Comprobante'}
@@ -1260,7 +1266,7 @@ export default function EventRegister() {
             </div>
           )}
 
-          {!showEmailWarning && (
+          {!isPreview && !showEmailWarning && (
             <button type="submit" className="btn-primary w-full !py-4 !text-base cursor-pointer" disabled={loading}>
               {loading ? (
                 <>

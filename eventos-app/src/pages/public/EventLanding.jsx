@@ -15,6 +15,42 @@ const ensureAbsoluteUrl = (url) => {
   return `https://${url}`
 }
 
+function DownloadFlyer({ src, slug }) {
+  const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    setError(false)
+    try {
+      const response = await fetch(src, { referrerPolicy: 'no-referrer' })
+      if (!response.ok) throw new Error()
+      const file = await response.blob()
+      const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[file.type]
+      if (!extension || !file.size) throw new Error()
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = (slug || 'folleto') + '.' + extension
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mt-4 text-center">
+      <button type="button" className="btn-primary" onClick={download} disabled={busy}>
+        <span className="material-symbols-outlined">download</span>
+        {busy ? 'Descargando…' : 'Descargar folleto'}
+      </button>
+      {error && <p role="alert" className="mt-2 text-sm">No se pudo descargar. Podés guardar la imagen desde su menú.</p>}
+    </div>
+  )
+}
+
 export default function EventLanding() {
   const { slug } = useParams()
   const { getEventBySlug } = useStore()
@@ -92,7 +128,9 @@ export default function EventLanding() {
   const latestDateStr = availableDates.reduce((latest, current) => current > latest ? current : latest, event.event_date || '')
   const eventDate = new Date(latestDateStr + 'T23:59:59')
   const isPastEvent = eventDate < new Date()
-  const canRegister = event.status === 'published' && !isPastEvent && (event.registration_mode === 'self' || event.registration_mode === 'both')
+  const registrationPath = `/evento/${slug}/inscripcion${isPreview ? '?preview=true' : ''}`
+  const price = event.prices?.length === 1 ? event.prices[0]?.price : null
+  const canRegister = (isPreview || (event.status === 'published' && event.registrations_open !== false)) && !isPastEvent && (event.registration_mode === 'self' || event.registration_mode === 'both')
   const publicMeetLink = !isPastEvent ? getPublicMeetLink(event) : ''
 
   const materials = event.event_materials?.filter(m => m.type !== 'image') || []
@@ -118,7 +156,7 @@ export default function EventLanding() {
           </div>
         ) : event.official_banner_url ? (
           /* Si no hay banner horizontal pero sí oficial, lo mostramos al inicio de forma centrada y contenida */
-          <div className="flex justify-center mb-8 animate-fade-in">
+          <div className="flex flex-col items-center mb-8 animate-fade-in">
             <div className="rounded-[var(--radius-card)] overflow-hidden shadow-[var(--shadow-premium)] max-w-md w-full border border-[var(--color-deep-green)]/10">
               <img 
                 src={event.official_banner_url} 
@@ -127,6 +165,7 @@ export default function EventLanding() {
                 onClick={() => window.open(event.official_banner_url, '_blank')}
               />
             </div>
+            <DownloadFlyer src={event.official_banner_url} slug={event.slug} />
           </div>
         ) : null}
 
@@ -194,7 +233,7 @@ export default function EventLanding() {
 
         {/* Key Info */}
         <div className="card p-5 mb-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-[1.45fr_1fr_1fr_1.1fr] gap-4">
             <div className="flex items-start gap-3 col-span-2 sm:col-span-1">
               <div className="w-10 h-10 rounded-[var(--radius-premium)] bg-[var(--color-deep-green)]/8 flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-xl text-[var(--color-deep-green)]">calendar_today</span>
@@ -208,7 +247,7 @@ export default function EventLanding() {
                       const formatted = format(d, "EEEE d 'de' MMMM", { locale: es });
                       const capitalized = formatted.charAt(0).toUpperCase() + formatted.slice(1);
                       return (
-                        <p key={dateStr} className="text-xs font-semibold whitespace-nowrap">
+                        <p key={dateStr} className="text-xs font-semibold">
                           {capitalized}
                         </p>
                       );
@@ -225,7 +264,7 @@ export default function EventLanding() {
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-dark-gray)]/50">Horario</p>
-                <p className="text-sm font-semibold">{event.start_time} hs</p>
+                <p className="text-sm font-semibold">{event.start_time?.slice(0, 5)} h</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -249,9 +288,15 @@ export default function EventLanding() {
           </div>
           {(() => {
             const hasPresencial = event.max_capacity_presencial !== 0 && event.max_capacity_presencial !== '0';
-            if (event.organizer || (hasPresencial && event.location)) {
+            if (price || event.organizer || (hasPresencial && event.location)) {
               return (
-                <div className="mt-4 pt-4 border-t border-[var(--color-deep-green)]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-fade-in">
+                <div className="mt-4 pt-4 border-t border-[var(--color-deep-green)]/8 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 animate-fade-in">
+                  {price && (
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-deep-green)]">
+                      <span className="material-symbols-outlined text-lg">payments</span>
+                      Precio <strong className="rounded-full bg-[var(--color-deep-green)]/10 px-3 py-1">{price}</strong>
+                    </div>
+                  )}
                   {event.organizer && (
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-lg text-[var(--color-deep-green)]/50">apartment</span>
@@ -505,15 +550,16 @@ export default function EventLanding() {
                 onClick={() => window.open(event.official_banner_url, '_blank')} 
               />
             </div>
+            <DownloadFlyer src={event.official_banner_url} slug={event.slug} />
           </div>
         )}
 
         {/* CTA */}
         {canRegister && !publicMeetLink && (
           <div className="text-center py-6">
-            <Link to={`/evento/${slug}/inscripcion`} className="btn-primary !text-lg !px-10 !py-5">
+            <Link to={registrationPath} className="btn-primary !text-lg !px-10 !py-5">
               <span className="material-symbols-outlined text-2xl">how_to_reg</span>
-              Inscribirme ahora
+              {isPreview ? 'Ver formulario de inscripción' : 'Inscribirme ahora'}
             </Link>
           </div>
         )}
@@ -522,7 +568,7 @@ export default function EventLanding() {
           <div className="text-center py-6">
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {canRegister && (
-                <Link to={`/evento/${slug}/inscripcion`} className="btn-primary !text-lg !px-8 !py-4 w-full sm:w-auto">
+                <Link to={registrationPath} className="btn-primary !text-lg !px-8 !py-4 w-full sm:w-auto">
                   <span className="material-symbols-outlined text-2xl">how_to_reg</span>
                   Inscribirme gratis
                 </Link>
