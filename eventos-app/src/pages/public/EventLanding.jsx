@@ -448,12 +448,6 @@ export default function EventLanding() {
           </div>
         )}
 
-        {inline && (
-          <section id="inscripcion" tabIndex={-1} aria-label="Inscripción" className="scroll-mt-20 mb-8">
-            <EventRegister key={event.id} embeddedEvent={event} />
-          </section>
-        )}
-
         {/* Requisitos del Evento */}
         {event.requirements && (
           <div className="card p-6 mb-8 bg-amber-50/60 border border-amber-300/30">
@@ -624,6 +618,12 @@ export default function EventLanding() {
               {event.contact_info}
             </p>
           </div>
+        )}
+
+        {inline && (
+          <section id="inscripcion" tabIndex={-1} aria-label="Inscripción" className="scroll-mt-20 mb-8">
+            <EventRegister key={event.id} embeddedEvent={event} />
+          </section>
         )}
       </main>
 
