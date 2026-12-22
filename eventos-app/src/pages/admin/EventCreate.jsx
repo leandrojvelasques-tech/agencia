@@ -1,3 +1,4 @@
+import { VideoEditor, videoError } from '../../components/EventVideos'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useStore } from '../../store/useStore'
@@ -715,6 +716,8 @@ export default function EventCreate() {
   }
 
   const handleSave = async (options = { redirect: true }) => {
+    const videosError = videoError(form.related_videos)
+    if (videosError) return setSaveError(videosError)
     if (uploadingHome) return setSaveError('Esperá a que termine de subir el banner para Home.')
     if (!eventSlug) return setSaveError('Ingresá un nombre o un enlace válido.')
     console.log('Iniciando guardado...', { options, form })
@@ -1409,6 +1412,8 @@ export default function EventCreate() {
                 />
               </div>
             </div>
+
+            <VideoEditor value={form.related_videos} onChange={value=>update('related_videos',value)} />
 
             {/* Video URL Upload/Paste Field */}
             <div className="border-t border-[var(--color-deep-green)]/8 pt-5 mt-5">
