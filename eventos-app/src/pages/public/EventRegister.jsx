@@ -579,11 +579,6 @@ export default function EventRegister({ embeddedEvent = null }) {
           </div>
         )}
 
-        {isPreview && (
-          <p role="status" className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-            Vista previa. Podés probar los campos sin enviar datos ni reservar un lugar.
-          </p>
-        )}
         <form onSubmit={handleSubmit} className="card p-6 lg:p-8 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
@@ -1334,8 +1329,10 @@ export default function EventRegister({ embeddedEvent = null }) {
             </div>
           )}
 
-          {!isPreview && !showEmailWarning && (
-            <button type="submit" className="btn-primary w-full !py-4 !text-base cursor-pointer" disabled={loading}>
+          {!showEmailWarning && (
+            <button type="submit" className="btn-primary w-full !py-4 !text-base cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+              disabled={loading || isPreview}
+              title={isPreview ? 'El envío está desactivado en la vista previa' : undefined}>
               {loading ? (
                 <>
                   <span className="material-symbols-outlined text-lg animate-spin">progress_activity</span>
@@ -1344,14 +1341,14 @@ export default function EventRegister({ embeddedEvent = null }) {
               ) : (
                 <>
                   <span className="material-symbols-outlined text-lg">how_to_reg</span>
-                  Confirmar inscripción
+                  Confirmar inscripción{isPreview && <span className="sr-only"> (desactivado en vista previa)</span>}
                 </>
               )}
             </button>
           )}
         </form>
 
-        {event.contact_info && (
+        {!embedded && event.contact_info && (
           <div className="mt-8 text-center bg-white border border-[var(--color-deep-green)]/10 rounded-xl p-4 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-deep-green)] mb-1">
               Consultas por Inscripciones
