@@ -43,9 +43,9 @@ const renderRegistrationInfo = (responses) => {
         Ver encuesta
       </summary>
       <div className="mt-2 text-[11px] text-[var(--color-dark-gray)]/60 font-normal leading-relaxed bg-[var(--color-refined-gray)]/40 p-2.5 rounded-lg border border-[var(--color-deep-green)]/10 max-w-xs space-y-1 shadow-sm">
-        <div>
-          <strong className="text-[var(--color-deep-green)]">Profesión/Ocupación:</strong> {responses.profesion || '—'}
-        </div>
+        {responses.profesion && (
+          <div><strong className="text-[var(--color-deep-green)]">Profesión/Ocupación:</strong> {responses.profesion}</div>
+        )}
         {isEc && (
           <>
             {responses.profesion_carrera && (
@@ -170,6 +170,42 @@ export default function EventParticipants() {
     return responses['delegacion'] || responses['Delegación'] || responses.delegacion || '—';
   }
 
+  const november = event.slug === NOVEMBER_WORKSHOP_SLUG
+  const company = !november && event.registration_variant === 'company'
+  const showPhone = !company
+  const locationColumns = [
+    { key: 'provincia', label: 'Provincia' },
+    { key: 'ciudad', label: 'Ciudad' },
+  ]
+  const columns = november
+    ? [...locationColumns, { key: 'profesion', label: 'Ocupación' }]
+    : company
+      ? (event.registration_location ? locationColumns : [{ key: 'puesto_actual', label: 'Puesto actual' }])
+      : [
+          { key: 'titulo', label: 'Título', read: getTitulo },
+          { key: 'delegacion', label: 'Delegación', read: getDelegacion },
+        ]
+  const valueFor = (row, column) => {
+    const answers = row.survey_responses || {}
+    return String((column.read ? column.read(answers) : answers[column.key]) ?? '').trim()
+  }
+  const customQuestions = event.has_survey ? event.survey_questions || [] : []
+  const renderDetails = (answers) => {
+    if (!company) return renderRegistrationInfo(answers)
+    const extra = customQuestions.filter(q => answers?.[q.label] != null && answers[q.label] !== '')
+    if (!extra.length) return null
+    return (
+      <details className="mt-2 text-xs font-normal">
+        <summary className="cursor-pointer font-semibold">Ver respuestas</summary>
+        {extra.map(({ label }) => (
+          <div key={label}><strong>{label}:</strong> {typeof answers[label] === 'boolean'
+            ? (answers[label] ? 'Sí' : 'No') : String(answers[label])}</div>
+        ))}
+      </details>
+    )
+  }
+  const sortColumn = columns.find(column => column.key === sortConfig.key)
+
   const getParentName = (parentRegId) => {
     if (!parentRegId) return null
     const parent = registrations.find(reg => reg.id === parentRegId)
@@ -184,7 +220,8 @@ export default function EventParticipants() {
       const p = r.participants || {}
       return p.first_name?.toLowerCase().includes(q) ||
         p.last_name?.toLowerCase().includes(q) ||
-        p.email?.toLowerCase().includes(q)
+        p.email?.toLowerCase().includes(q) ||
+          columns.some(column => valueFor(r, column).toLowerCase().includes(q))
     })
     .sort((a, b) => {
       if (!sortConfig.key) return 0;
@@ -193,9 +230,9 @@ export default function EventParticipants() {
       if (sortConfig.key === 'nombre') {
         valA = `${a.participants?.first_name || ''} ${a.participants?.last_name || ''}`.toLowerCase();
         valB = `${b.participants?.first_name || ''} ${b.participants?.last_name || ''}`.toLowerCase();
-      } else if (sortConfig.key === 'titulo') {
-        valA = getTitulo(a.survey_responses).toLowerCase();
-        valB = getTitulo(b.survey_responses).toLowerCase();
+      } else if (sortColumn) {
+        const order = valueFor(a, sortColumn).localeCompare(valueFor(b, sortColumn), 'es', { sensitivity: 'base' })
+        return sortConfig.direction === 'asc' ? order : -order
       } else if (sortConfig.key === 'registered_at') {
         valA = new Date(a.registered_at || 0).getTime();
         valB = new Date(b.registered_at || 0).getTime();
@@ -353,14 +390,17 @@ export default function EventParticipants() {
   }
 
   // Calculate survey statistics
-  const surveyQuestions = event.has_survey ? event.survey_questions || [] : []
-  const surveyStats = {}
+  const surveyQuestions = [
+    ...(company ? columns : []),
+    ...customQuestions.map(({ label }) => ({ label, key: label })),
+  ]
+  const surveyStats = Object.create(null)
   
-  if (event.has_survey && surveyQuestions.length > 0) {
+  if (surveyQuestions.length > 0) {
     surveyQuestions.forEach(q => {
-      const counts = {}
+      const counts = Object.create(null)
       registrations.forEach(r => {
-        const ans = r.survey_responses?.[q.label]
+        const ans = r.survey_responses?.[q.key]
         const displayAns = typeof ans === 'boolean' ? (ans ? 'Sí' : 'No') : (ans || 'Sin responder')
         counts[displayAns] = (counts[displayAns] || 0) + 1
       })
@@ -372,9 +412,9 @@ export default function EventParticipants() {
   const exportToCSV = () => {
     if (registrations.length === 0) return
 
-    const headers = ['Nombre', 'Apellido', 'Email', 'Telefono', 'Fecha Elegida', 'Modalidad', 'Fecha Registro']
+    const headers = ['Nombre', 'Apellido', 'Email', ...(showPhone ? ['Teléfono'] : []), 'Fecha Elegida', 'Modalidad', 'Fecha Registro']
     const novemberExport = event.slug === NOVEMBER_WORKSHOP_SLUG
-    const locationExport = !novemberExport && (event.registration_location || registrations.some(r => r.survey_responses?.ciudad && r.survey_responses?.provincia))
+    const locationExport = !company && !novemberExport && (event.registration_location || registrations.some(r => r.survey_responses?.ciudad && r.survey_responses?.provincia))
     if (locationExport) headers.push('Provincia', 'Ciudad')
     if (novemberExport) headers.push('Provincia', 'Ciudad', 'Ocupación', 'Herramientas IA', 'Otra herramienta IA', 'Suscripción IA paga', 'Arancel', 'Fecha de arancel', 'Descuento estudiantil solicitado')
     surveyQuestions.forEach(q => headers.push(q.label))
@@ -384,7 +424,7 @@ export default function EventParticipants() {
         r.participants?.first_name || '',
         r.participants?.last_name || '',
         r.participants?.email || '',
-        r.participants?.phone || '',
+        ...(showPhone ? [r.participants?.phone || ''] : []),
         r.selected_date || event.event_date || '',
         r.attendance_mode || '',
         r.registered_at ? format(new Date(r.registered_at), "yyyy-MM-dd HH:mm", { locale: es }) : ''
@@ -509,14 +549,16 @@ export default function EventParticipants() {
                         Nombre {sortConfig.key === 'nombre' && <span className="material-symbols-outlined text-[14px]">{sortConfig.direction === 'asc' ? 'arrow_upward' : 'arrow_downward'}</span>}
                       </div>
                     </th>
-                    <th className="cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => handleSort('titulo')}>
-                      <div className="flex items-center gap-1">
-                        Título {sortConfig.key === 'titulo' && <span className="material-symbols-outlined text-[14px]">{sortConfig.direction === 'asc' ? 'arrow_upward' : 'arrow_downward'}</span>}
-                      </div>
-                    </th>
-                    <th>Delegación</th>
+                    {columns.map(column => (
+                      <th key={column.key}>
+                        <button type="button" className="flex items-center gap-1 uppercase" onClick={() => handleSort(column.key)}>
+                          {column.label}
+                          {sortConfig.key === column.key && <span className="material-symbols-outlined text-[14px]">{sortConfig.direction === 'asc' ? 'arrow_upward' : 'arrow_downward'}</span>}
+                        </button>
+                      </th>
+                    ))}
                     <th>Email</th>
-                    <th>Teléfono</th>
+                    {showPhone && <th>Teléfono</th>}
                     <th className="cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => handleSort('registered_at')}>
                       <div className="flex items-center gap-1">
                         Día de Inscripción {sortConfig.key === 'registered_at' && <span className="material-symbols-outlined text-[14px]">{sortConfig.direction === 'asc' ? 'arrow_upward' : 'arrow_downward'}</span>}
@@ -527,7 +569,7 @@ export default function EventParticipants() {
                 </thead>
                 <tbody>
                   {sortedAndFiltered.length === 0 ? (
-                    <tr><td colSpan={7} className="text-center py-8 text-[var(--color-dark-gray)]/30 font-medium">No hay participantes registrados</td></tr>
+                    <tr><td colSpan={4 + columns.length + Number(showPhone)} className="text-center py-8 text-[var(--color-dark-gray)]/30 font-medium">No hay participantes registrados</td></tr>
                   ) : sortedAndFiltered.map(r => (
                     <tr key={r.id}>
                       <td className="font-semibold text-[var(--color-dark-gray)]">
@@ -543,11 +585,14 @@ export default function EventParticipants() {
                           <span className={`text-[10px] uppercase tracking-wider font-bold ${r.status === 'confirmed' ? 'text-green-600' : r.status === 'cancelled' ? 'text-red-500' : 'text-amber-500'}`}>
                             {r.status === 'confirmed' ? 'Confirmado' : r.status === 'cancelled' ? 'Cancelado' : 'Registrado'}
                           </span>
-                          {renderRegistrationInfo(r.survey_responses)}
+                          {renderDetails(r.survey_responses)}
                         </div>
                       </td>
-                      <td className="text-sm font-medium text-[var(--color-dark-gray)]/80">{getTitulo(r.survey_responses) || '—'}</td>
-                      <td className="text-sm font-medium text-[var(--color-dark-gray)]/80">{getDelegacion(r.survey_responses)}</td>
+                      {columns.map(column => (
+                        <td key={column.key} className="text-sm font-medium text-[var(--color-dark-gray)]/80 break-words">
+                          {valueFor(r, column) || '—'}
+                        </td>
+                      ))}
                       <td>
                         {r.participants?.email ? (
                           <span className="text-sm">{r.participants.email}</span>
@@ -558,7 +603,7 @@ export default function EventParticipants() {
                           </span>
                         )}
                       </td>
-                      <td className="text-sm text-[var(--color-dark-gray)]/70">{r.participants?.phone || '—'}</td>
+                    {showPhone && <td className="text-sm text-[var(--color-dark-gray)]/70">{r.participants?.phone || '—'}</td>}
                       <td className="text-sm font-semibold text-[var(--color-dark-gray)]/85">
                         {r.registered_at ? format(new Date(r.registered_at), "dd/MM/yyyy HH:mm") : '—'}
                       </td>
@@ -607,14 +652,12 @@ export default function EventParticipants() {
                 </div>
                 
                 <div className="grid grid-cols-2 gap-2 text-xs border-t border-[var(--color-deep-green)]/5 pt-2">
-                  <div>
-                    <span className="text-[var(--color-dark-gray)]/50 block font-medium">Título</span>
-                    <span className="font-semibold text-[var(--color-dark-gray)]/85 truncate block" title={getTitulo(r.survey_responses)}>{getTitulo(r.survey_responses) || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--color-dark-gray)]/50 block font-medium">Delegación</span>
-                    <span className="font-semibold text-[var(--color-dark-gray)]/85 truncate block" title={getDelegacion(r.survey_responses)}>{getDelegacion(r.survey_responses) || '—'}</span>
-                  </div>
+                  {columns.map(column => (
+                    <div key={column.key} className="min-w-0">
+                      <span className="text-[var(--color-dark-gray)]/50 block font-medium">{column.label}</span>
+                      <span className="font-semibold text-[var(--color-dark-gray)]/85 break-words">{valueFor(r, column) || '—'}</span>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="flex flex-col gap-1 text-xs border-t border-[var(--color-deep-green)]/5 pt-2">
@@ -629,7 +672,7 @@ export default function EventParticipants() {
                       Sin email
                     </span>
                   )}
-                  {r.participants?.phone && (
+                  {showPhone && r.participants?.phone && (
                     <a href={`tel:${r.participants.phone}`} className="flex items-center gap-1.5 text-[var(--color-deep-green)] hover:underline">
                       <span className="material-symbols-outlined text-sm">phone</span>
                       <span>{r.participants.phone}</span>
@@ -637,7 +680,7 @@ export default function EventParticipants() {
                   )}
                 </div>
 
-                {renderRegistrationInfo(r.survey_responses)}
+                {renderDetails(r.survey_responses)}
 
                 <div className="flex items-center justify-end gap-2 border-t border-[var(--color-deep-green)]/5 pt-2">
                   <button onClick={() => handleOpenEdit(r)} className="btn-secondary !py-1.5 px-3 text-xs flex items-center gap-1 text-blue-600 border-blue-200 hover:bg-blue-50">
@@ -658,7 +701,7 @@ export default function EventParticipants() {
       {/* Tab 2: Survey Answers */}
       {activeTab === 'survey' && (
         <div className="space-y-6">
-          {!event.has_survey || surveyQuestions.length === 0 ? (
+          {surveyQuestions.length === 0 ? (
             <div className="card p-8 text-center bg-gray-50/50 border-dashed border border-gray-200">
               <span className="material-symbols-outlined text-4xl text-[var(--color-dark-gray)]/20 mb-2 block">assignment_late</span>
               <p className="text-sm font-semibold text-[var(--color-dark-gray)]/60">Este evento no cuenta con una encuesta de inscripción.</p>
@@ -727,7 +770,7 @@ export default function EventParticipants() {
                             </td>
                             <td className="text-xs text-[var(--color-dark-gray)]/60">{r.participants?.email || '—'}</td>
                             {surveyQuestions.map(q => {
-                              const ans = r.survey_responses?.[q.label]
+                              const ans = r.survey_responses?.[q.key]
                               const displayAns = typeof ans === 'boolean' ? (ans ? 'Sí' : 'No') : (ans || '—')
                               return (
                                 <td key={q.label} className="text-sm font-medium text-[var(--color-dark-gray)]/80">
@@ -762,7 +805,7 @@ export default function EventParticipants() {
                       </div>
                       <div className="space-y-2.5 mt-1">
                         {surveyQuestions.map(q => {
-                          const ans = r.survey_responses?.[q.label]
+                          const ans = r.survey_responses?.[q.key]
                           const displayAns = typeof ans === 'boolean' ? (ans ? 'Sí' : 'No') : (ans || '—')
                           return (
                             <div key={q.label} className="text-xs">
