@@ -5,6 +5,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 
 const NAV_ITEMS = [
   { to: '/admin/eventos', icon: 'event', label: 'Eventos' },
+  { to: '/admin/mailing', icon: 'mail', label: 'Mailing' },
   { to: '/admin/presupuestos', icon: 'request_quote', label: 'Presupuestos' },
   { to: '/admin/clientes', icon: 'groups', label: 'Clientes' },
   { to: '/admin/reportes-clientes', icon: 'insights', label: 'Reportes de clientes' },
