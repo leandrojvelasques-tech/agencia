@@ -1,6 +1,8 @@
+const { readFile } = require('node:fs/promises')
+const { join } = require('node:path')
 const {
   buildContactDirectory, emailPattern, mailingRest, mailingRows, normalizeEmail,
-  sendInvitation, sendingEnabled, verifyMailingAdmin,
+  sendInvitation, sendingEnabled, verifyMailingAdmin, personalUnsubscribeLink, decemberEvent, site,
 } = require('../lib/eventMailing')
 
 module.exports = async (req, res) => {
@@ -13,14 +15,26 @@ module.exports = async (req, res) => {
       const [registrations, permissions, events] = await Promise.all([
         mailingRows('event_mailing_registrations', { order: 'registered_at.desc,id.asc' }),
         mailingRows('event_mailing_permissions', { order: 'email.asc', select: 'email,authorized_at,authorization_source,consent_text,unsubscribed_at' }),
-        mailingRows('events', { order: 'event_date.desc,id.asc', select: 'id,title,event_date', is_public: 'eq.true', status: 'in.(published,in_progress)' }),
+        mailingRows('events', { order: 'event_date.desc,id.asc', select: 'id,title,slug,event_date', is_public: 'eq.true', status: 'in.(published,in_progress)' }),
       ])
-      return res.status(200).json({ contacts: buildContactDirectory(registrations, permissions), events, canSend: sendingEnabled() })
+      return res.status(200).json({ contacts: buildContactDirectory(registrations, permissions), events, canSend: sendingEnabled(),
+        canCopyInvitation: events.some(event => event.slug === decemberEvent) })
     }
 
     if (req.body?.action === 'send') return await dispatch(req.body, res)
 
     const email = normalizeEmail(req.body?.email)
+    if (req.body?.action === 'copy-invitation') {
+      if (!emailPattern.test(email) || /[,;<>]/.test(email)) return res.status(400).json({ error: 'Email no válido.' })
+      const [event] = await mailingRest('events', {
+        slug: `eq.${decemberEvent}`, is_public: 'eq.true', status: 'in.(published,in_progress)', select: 'id',
+      })
+      if (!event) return res.status(409).json({ error: 'La invitación del 29 ya no está disponible.' })
+      const url = await personalUnsubscribeLink(email)
+      if (!url) return res.status(409).json({ error: 'El contacto no figura en la base o ya se dio de baja. Actualizá la lista.' })
+      const template = await readFile(join(__dirname, '../private/invitacion-30-dias-ia.html'), 'utf8')
+      return res.status(200).json({ html: template.replace(`${site}/mailing/baja"`, url + '"') })
+    }
     const source = typeof req.body?.source === 'string' ? req.body.source.trim() : ''
     if (!emailPattern.test(email) || source.length < 3 || source.length > 300) {
       return res.status(400).json({ error: 'Indicá dónde quedó registrada la autorización.' })

@@ -65,7 +65,7 @@ function sendPrivatePortal(res, access, token) {
   res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reportes · ${access.client}</title><style>body{margin:0;background:#f5f3ef;color:#222;font-family:Arial,sans-serif}.box{max-width:620px;margin:12vh auto;padding:34px;background:#fff;border-radius:18px;box-shadow:0 8px 30px #00000012}p{color:#666;line-height:1.5}a{display:block;padding:16px 18px;margin-top:12px;border-radius:10px;background:#285a47;color:#fff;text-decoration:none;font-weight:700}ul{margin:0;padding:0;list-style:none}</style></head><body><main class="box"><p>LEANDRO VELASQUES · INFORMES</p><h1>${access.client}</h1><p>Seleccioná el período que querés consultar.</p><ul>${links}</ul></main></body></html>`);
 }
 
-function sendAppIndex(res, pathname = '') {
+function sendAppIndex(res, pathname = '', userNavigation = false) {
   const filePath = path.join(appDir, 'index.html');
   fs.readFile(filePath, 'utf8', (error, html) => {
     if (error) {
@@ -87,7 +87,8 @@ function sendAppIndex(res, pathname = '') {
         .replace(/<meta[^>]+(?:property=["']og:image["']|name=["']twitter:image["'])[^>]*>\s*/gi, '')
         .replace(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]*>\s*/gi, '')
       : html;
-    const renderedHtml = previewHtml.replace('</head>', `${runtimeScript}</head>`);
+    const directOptOut = userNavigation ? '<meta name="mailing-user-navigation" content="yes">' : '';
+    const renderedHtml = previewHtml.replace('</head>', `${directOptOut}${runtimeScript}</head>`);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end(renderedHtml);
   });
@@ -187,6 +188,14 @@ const server = http.createServer(async (req, res) => {
       return res.end('Not found');
     }
     if (staticProposalRoutes[pathname]) return sendFile(res, staticProposalRoutes[pathname]);
+    if (pathname === '/mailing/baja' || pathname === '/mailing/baja/') {
+      setPrivateHeaders(res);
+      res.setHeader('X-Frame-Options', 'DENY');
+      // A link preview, a prefetch, or a GET on its own must not opt someone out.
+      const userNavigation = req.headers['sec-fetch-user'] === '?1'
+        && req.headers['sec-fetch-dest'] === 'document' && !req.headers['sec-purpose'] && !req.headers.purpose;
+      return sendAppIndex(res, pathname, userNavigation);
+    }
     if (isSpaRoute(pathname)) return sendAppIndex(res, pathname);
 
     // The public root is the institutional site. The events app is served only

@@ -9,6 +9,7 @@ const deliveryLabels = {
 }
 const formatSearch = value => (value || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const formatDate = date => date ? date.slice(0, 10).split('-').reverse().join('/') : ''
+const formatTimestamp = date => new Date(date).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
 const contactCount = count => `${count} ${count === 1 ? 'contacto' : 'contactos'}`
 const authorizedCount = count => `${count} ${count === 1 ? 'autorizado' : 'autorizados'}`
 const pageSize = 25
@@ -25,6 +26,39 @@ async function mailingRequest(body, signal) {
   const result = await response.json()
   if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.')
   return result
+}
+
+function PersonalInvitation({ email }) {
+  const [copying, setCopying] = useState(false)
+  const [notice, setNotice] = useState('')
+  async function copy() {
+    setNotice('')
+    setCopying(true)
+    try {
+      const result = mailingRequest({ action: 'copy-invitation', email })
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': result.then(({ html }) => new Blob([html], { type: 'text/html' })),
+        'text/plain': result.then(({ html }) => {
+          const doc = new DOMParser().parseFromString(html, 'text/html')
+          for (const a of doc.links) a.append(' ' + a.href)
+          const text = doc.body.textContent.split('\n').map(line => line.trim()).filter(Boolean).join('\n\n')
+          return new Blob([text], { type: 'text/plain' })
+        }),
+      })])
+      setNotice('Invitación copiada. Pegala en un correo individual para ' + email + '.')
+    } catch {
+      setNotice('No se pudo copiar. Actualizá la lista y revisá el permiso del portapapeles.')
+    } finally {
+      setCopying(false)
+    }
+  }
+  return <div className="space-y-2 border-t border-[var(--color-deep-green)]/15 pt-3">
+    <button className="btn-secondary" type="button" onClick={copy} disabled={copying}>
+      {copying ? 'Copiando…' : 'Copiar invitación del 29'}
+    </button>
+    <p className="break-words">El enlace de baja es exclusivo de {email}. Usá esta copia solo para esa persona.</p>
+    {notice && <p role="status" className="break-words font-semibold">{notice}</p>}
+  </div>
 }
 
 export default function MailingDashboard() {
@@ -222,9 +256,11 @@ export default function MailingDashboard() {
                 </li>)}</ul>
                 {contact.permissionSource && <p>
                   Autorización · {contact.permissionSource}
-                  {contact.authorizedAt && ' · ' + new Date(contact.authorizedAt).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}
+                  {contact.authorizedAt && ' · ' + formatTimestamp(contact.authorizedAt)}
                 </p>}
                 {contact.consentText && <p>«{contact.consentText}»</p>}
+                {contact.unsubscribedAt && <p className="font-semibold">Baja registrada el {formatTimestamp(contact.unsubscribedAt)}. Este contacto queda fuera de las próximas invitaciones.</p>}
+                {directory.canCopyInvitation && contact.permission !== 'unsubscribed' && <PersonalInvitation email={contact.email} />}
                 {contact.permission === 'unknown' && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); authorize(contact) }}>
                   <label className="grow font-semibold">Dónde autorizó recibir invitaciones
                     <input className="form-input mt-1" value={source} required minLength={3} maxLength={300} placeholder="Por ejemplo, formulario y fecha" onChange={e => setSource(e.target.value)} />
