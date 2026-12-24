@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 export default function MailingSubscribe() {
   const [token] = useState(() => window.location.hash.slice(1))
+  const online = token.startsWith('online-')
   const [stage, setStage] = useState(token ? 'confirm' : 'request')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,7 +63,7 @@ export default function MailingSubscribe() {
             <p className="text-sm">Si no lo encontrás, revisá el correo no deseado. Podés pedir otro enlace en cinco minutos.</p>
             <button type="button" className="text-sm font-semibold underline" onClick={restart}>Cambiar el email o pedir otro enlace</button>
           </>}
-          {stage === 'done' && <p>Vas a recibir por email las invitaciones a los próximos eventos. Podés darte de baja desde cualquier invitación.</p>}
+          {stage === 'done' && <p>Vas a recibir por email las invitaciones a los próximos eventos{online ? ' online' : ''}. Podés darte de baja desde cualquier invitación.</p>}
           {(stage === 'request' || stage === 'confirm') && <form className="space-y-5" onSubmit={submit}>
             {stage === 'request' ? <>
               <p>Dejame tu email y te aviso cuando organice un nuevo evento. Podés sumarte sin inscribirte a ninguna actividad.</p>
@@ -73,14 +74,16 @@ export default function MailingSubscribe() {
               </label>
               <p className="text-sm">Te vamos a enviar un enlace para confirmar que el correo es tuyo.</p>
             </> : <>
-              <p>Quiero recibir por email invitaciones a próximos eventos del Lic. Leandro Velasques.</p>
+              <p>Quiero recibir por email invitaciones a próximos eventos{online ? ' online' : ''} del Lic. Leandro Velasques.</p>
               <p className="text-sm">La suscripción es gratuita e independiente de las inscripciones a eventos. Podés darte de baja desde cualquier invitación.</p>
             </>}
             {error && <p className="text-sm text-red-800" role="alert">{error}</p>}
             <button type="submit" disabled={busy} className="w-full rounded-full bg-[#ffac6a] px-5 py-3 font-bold text-[#082943] hover:bg-[#ffbc87] disabled:opacity-60">
               {busy ? 'Procesando…' : stage === 'request' ? 'Enviarme el enlace de confirmación' : 'Sí, quiero recibir invitaciones'}
             </button>
-            {stage === 'confirm' && error && <button className="text-sm underline" type="button" onClick={restart}>Pedir otro enlace</button>}
+            {stage === 'confirm' && error && (online
+              ? <a href="/#invitaciones" className="text-sm underline">Pedir otro enlace</a>
+              : <button className="text-sm underline" type="button" onClick={restart}>Pedir otro enlace</button>)}
           </form>}
         </div>
       </section>

@@ -134,7 +134,9 @@ export default function MailingDashboard() {
     return formatSearch([contact.firstName, contact.lastName, contact.email, contact.company, contact.city, contact.occupation].join(' ')).includes(query)
   })
   const filtered = status ? matches.filter(contact => contact.permission === status) : matches
-  const eligible = filtered.filter(contact => contact.permission === 'authorized')
+  const selectedEvent = directory?.events.find(option => option.id === eventId)
+  const eligible = filtered.filter(contact => contact.permission === 'authorized'
+    && (!contact.onlineOnly || selectedEvent?.max_capacity_virtual !== 0))
   const maxPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const visiblePage = Math.min(page, maxPage)
 
@@ -173,9 +175,8 @@ export default function MailingDashboard() {
 
   function reviewInvitation(event) {
     event.preventDefault()
-    const chosen = directory.events.find(option => option.id === eventId)
-    if (!chosen || !subject.trim() || !message.trim()) return
-    setDraft({ event: chosen, subject: subject.trim(), message: message.trim(), recipients: eligible.map(contact => contact.email) })
+    if (!selectedEvent || !subject.trim() || !message.trim()) return
+    setDraft({ event: selectedEvent, subject: subject.trim(), message: message.trim(), recipients: eligible.map(contact => contact.email) })
     setDelivered(null)
   }
 
@@ -258,6 +259,7 @@ export default function MailingDashboard() {
           <label className="block text-sm font-semibold">Mensaje
             <textarea className="form-input mt-1" value={message} rows={5} maxLength={6000} required onChange={e => setMessage(e.target.value)} />
           </label>
+          {selectedEvent?.max_capacity_virtual === 0 && <p className="text-sm">Este evento es presencial. Se excluyen las suscripciones solo a eventos online.</p>}
           <button type="submit" className="btn-secondary">Revisar invitación · {contactCount(eligible.length)}</button>
         </form>}
         {delivered && <div role="status" className="space-y-1 border-t pt-3 text-sm">
@@ -312,6 +314,7 @@ export default function MailingDashboard() {
                 <span className="text-sm">
                   {contact.guest && <span className="mb-1 block font-semibold text-[var(--color-deep-green)]">Invitado del 29/12</span>}
                   {permissionLabels[contact.permission]}
+                  {contact.permission === 'authorized' && contact.onlineOnly && <span className="block text-xs">Solo eventos online</span>}
                 </span>
                 <span aria-hidden="true" className="material-symbols-outlined">{expanded ? 'expand_less' : 'expand_more'}</span>
               </button>

@@ -18,9 +18,9 @@ module.exports = async (req, res) => {
         mailingRows('event_mailing_registrations', { order: 'registered_at.desc,id.asc' }),
         mailingRows('event_mailing_permissions', {
           order: 'email.asc',
-          select: 'email,authorized_at,authorization_source,consent_text,unsubscribed_at,last_unsubscribe_channel,manual_added_at,manual_first_name,manual_last_name,manual_company',
+          select: 'email,authorized_at,authorization_source,consent_text,unsubscribed_at,last_unsubscribe_channel,manual_added_at,manual_first_name,manual_last_name,manual_company,subscriber_first_name,subscriber_last_name,online_only',
         }),
-        mailingRows('events', { order: 'event_date.desc,id.asc', select: 'id,title,slug,event_date', is_public: 'eq.true', status: 'in.(published,in_progress)' }),
+        mailingRows('events', { order: 'event_date.desc,id.asc', select: 'id,title,slug,event_date,max_capacity_virtual', is_public: 'eq.true', status: 'in.(published,in_progress)' }),
       ])
       return res.status(200).json({ contacts: buildContactDirectory(registrations, permissions), events, canSend: sendingEnabled(),
         canCopyInvitation: events.some(event => event.slug === decemberEvent), manualChannels })
@@ -100,7 +100,7 @@ async function dispatch({ eventId, subject, message, recipients }, res) {
     return res.status(400).json({ error: 'Revisá el evento, asunto, mensaje y destinatarios.' })
   }
   const [event] = await mailingRest('events', {
-    id: `eq.${eventId}`, is_public: 'eq.true', status: 'in.(published,in_progress)', select: 'id,slug',
+    id: `eq.${eventId}`, is_public: 'eq.true', status: 'in.(published,in_progress)', select: 'id,slug,max_capacity_virtual',
   })
   if (!event?.slug) return res.status(409).json({ error: 'Elegí un evento publicado con inscripción pública.' })
   const results = await Promise.allSettled(batch.map(email => sendInvitation(event, email, subject.trim(), message.trim())))

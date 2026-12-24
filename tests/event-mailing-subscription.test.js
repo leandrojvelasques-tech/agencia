@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { PGlite } = require('@electric-sql/pglite')
 const subscribe = require('../api/mailing-suscripcion')
-const { buildContactDirectory } = require('../lib/eventMailing')
+const { buildContactDirectory, sendInvitation } = require('../lib/eventMailing')
 
 test('La suscripción directa requiere confirmar el email y funciona sin inscripciones', async t => {
   const db = new PGlite()
@@ -24,8 +24,11 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
   await db.exec(migration('20261224175931_event_mailing_permissions.sql'))
   await db.exec('alter table event_mailing_permissions add column consent_text text, add column consent_registration_id uuid')
   await db.exec(migration('20261224192259_standalone_event_mailing_consent.sql'))
+  await db.exec(migration('20261224195455_mailing_manual_contacts_and_opt_out.sql'))
+  await db.exec(migration('20261224210523_home_event_subscription_names.sql'))
   await db.exec('set role anon')
   await assert.rejects(db.query("select public.confirm_event_invitations('anything')"), { code: '42501' })
+  await assert.rejects(db.query("select public.request_named_event_invitations('a','b','c','d','e')"), { code: '42501' })
   await db.exec('set role service_role')
   const delivered = []
   process.env.VITE_SUPABASE_URL = 'https://fixture.invalid'
@@ -38,13 +41,13 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
       return new Response(null, { status: 201 })
     }
     const rpc = url.pathname.split('/').pop()
-    assert.ok(['request_event_invitations', 'confirm_event_invitations'].includes(rpc))
+    assert.ok(['request_event_invitations', 'request_named_event_invitations', 'confirm_event_invitations'].includes(rpc))
     const params = Object.keys(body).map((name, i) => name + ' => $' + (i+1))
     const result = await db.query('select public.' + rpc + '(' + params.join(',') + ') as ok', Object.values(body))
     return Response.json(result.rows[0].ok)
   })
   const send = (body, method = 'POST') => subscribe({
-    body, method, headers: { 'content-type': 'application/json', 'x-real-ip': '127.0.0.1' },
+    body, method, headers: { 'content-type': 'application/json', 'x-real-ip': body.origin === 'home' ? '127.0.0.2' : '127.0.0.1' },
   }, {
     setHeader() {}, status(code) { this.code = code; return this },
     json(data) { return { code: this.code, data } },
@@ -89,6 +92,59 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
   await request()
   assert.equal((await confirm(latest())).code, 200)
   assert.equal((await getDirectory())[0].permission, 'authorized')
+  const banner = { action: 'request', origin: 'home', firstName: ' María  Luz ', lastName: " O'Neill ", email: ' LUZ@example.test ' }
+  for (const bad of [{firstName:'  '}, {lastName:'x'.repeat(81)}, {firstName:'<b>A</b>'}, {email:'a@b'}]) {
+    assert.equal((await send({ ...banner, ...bad })).code, 400)
+  }
+  const before = delivered.length
+  assert.equal((await send(banner)).code, 200)
+  assert.equal((await send(banner)).code, 200)
+  assert.equal(delivered.length, before + 1)
+  assert.deepEqual(delivered.at(-1).to, [{email:'luz@example.test'}])
+  const onlineToken = () => delivered.at(-1).htmlContent.match(/suscripcion#(online-[a-f0-9]{64})/)[1]
+  const link = onlineToken()
+  const subscriber = async () => (await getDirectory()).find(c => c.email === 'luz@example.test')
+  assert.equal(await subscriber(), undefined)
+  assert.equal((await confirm(link.slice(7))).code, 410)
+  assert.equal((await confirm(link)).code, 200)
+  assert.equal((await confirm(link)).code, 410)
+  const saved = await subscriber()
+  assert.equal(saved.permission, 'authorized')
+  assert.equal(saved.onlineOnly, true)
+  assert.deepEqual(saved.events, [])
+  assert.equal(saved.firstName, 'María Luz')
+  assert.equal(saved.lastName, "O'Neill")
+  assert.match(saved.permissionSource, /Página principal/)
+  assert.match(saved.consentText, /eventos online/)
+  assert.ok(saved.authorizedAt)
+  assert.equal((await getDirectory()).length, 2)
+  await send(banner)
+  await db.exec("update event_mailing_permissions set unsubscribed_at = now() where email = 'luz@example.test'")
+  assert.equal((await confirm(onlineToken())).code, 410)
+  assert.equal((await subscriber()).permission, 'unsubscribed')
+  await db.exec("insert into event_mailing_permissions(email, manual_added_at, manual_first_name) values ('known@example.test', now(), 'María')")
+  await send({ ...banner, email:'known@example.test' })
+  assert.equal((await confirm(onlineToken())).code, 200)
+  const known = (await getDirectory()).filter(c => c.email === 'known@example.test')
+  assert.equal(known.length, 1)
+  assert.equal(known[0].permission, 'authorized')
+  assert.equal(known[0].firstName, 'María')
+  assert.equal(known[0].lastName, "O'Neill")
   await db.exec('reset role')
   assert.equal((await db.query('select * from registrations')).rows.length, 0)
+})
+
+test('Un evento solo presencial excluye suscriptores online antes de reservar el envío', async t => {
+  process.env.VITE_SUPABASE_URL = 'https://fixture.invalid'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture'
+  let filter
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.ok(url.pathname.endsWith('/event_mailing_permissions'))
+    filter = url.searchParams.get('online_only')
+    return Response.json([])
+  })
+  for (const capacity of [0, null, 50]) {
+    assert.equal(await sendInvitation({max_capacity_virtual:capacity}, 'luz@example.test'), 'excluded')
+    assert.equal(filter, capacity === 0 ? 'eq.false' : null)
+  }
 })
