@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../../store/useStore'
+import EventMailingOptIn from '../../components/EventMailingOptIn'
 import { supabase } from '../../lib/supabase'
 import './chatGptWorkRegistrationDraft.css'
 
@@ -34,6 +35,7 @@ export default function ChatGptWorkRegistrationDraft() {
   const [selectedMember, setSelectedMember] = useState(null)
   const [status, setStatus] = useState({ type: '', message: '' })
   const [submitting, setSubmitting] = useState(false)
+  const [mailingOptIn, setMailingOptIn] = useState(false)
   const [paymentReceiptUrl, setPaymentReceiptUrl] = useState('')
   const [paymentReceiptName, setPaymentReceiptName] = useState('')
   const [uploadingReceipt, setUploadingReceipt] = useState(false)
@@ -164,6 +166,7 @@ export default function ChatGptWorkRegistrationDraft() {
 
     const result = await selfRegister(EVENT_SLUG, {
       ...person,
+      mailing_opt_in: mailingOptIn,
       email: form.email.trim(),
       phone: form.phone.trim(),
       notes: form.comments.trim() || null,
@@ -278,6 +281,7 @@ export default function ChatGptWorkRegistrationDraft() {
             <div className="work-registration__step-head"><span>03</span><div><h2>Comentarios o consultas</h2><p>Opcional. Podés dejar una pregunta o necesidad particular sobre el taller.</p></div></div>
             <label className="work-registration__textarea">Comentarios<textarea value={form.comments} onChange={(event) => updateField('comments', event.target.value)} rows="5" placeholder="Escribí tu comentario acá" /></label>
             <label className="work-registration__consent"><input type="checkbox" required /><span>Confirmo que los datos informados son correctos y acepto ser contactado/a por información vinculada al taller.</span></label>
+            <EventMailingOptIn className="work-registration__consent" checked={mailingOptIn} onChange={setMailingOptIn} disabled={submitting} />
           </section>
 
           {status.message && <p className={`work-registration__notice work-registration__notice--${status.type}`} role="status">{status.message}</p>}

@@ -387,7 +387,10 @@ export const useStore = create((set, get) => ({
     if (!['published', 'in_progress'].includes(event.status)) return { success: false, error: 'Este evento no está disponible' }
     if (event.slug === AGENTS_EVENT_SLUG && !event.registrations_open) return { success: false, error: 'Las inscripciones de este evento están cerradas.' }
 
-    const { attendance_mode = 'presencial', selected_date = null, survey_responses = null, payment_receipt_url = null, secondParticipant = null, private_details = null, ...pData } = participantData
+    const {
+      attendance_mode = 'presencial', selected_date = null, survey_responses = null, payment_receipt_url = null,
+      secondParticipant = null, private_details = null, mailing_opt_in = false, ...pData
+    } = participantData
     const isNovemberWorkshop = event.slug === NOVEMBER_WORKSHOP_SLUG
     if (isNovemberWorkshop) {
       const tier = getApplicablePriceTier(event.prices)
@@ -400,7 +403,7 @@ export const useStore = create((set, get) => ({
       if (answers.documents.some(document => document.bucket !== REGISTRATION_DOCUMENT_BUCKET || !document.path?.startsWith(`${event.id}/`))) return { success: false, error: 'Los archivos no corresponden a este evento.' }
       if (answers.price_amount !== expectedAmount || answers.price_applied_date !== getArgentinaDateKey()) return { success: false, error: 'El arancel cambió. Actualizá la página y revisá el importe antes de confirmar.' }
       const { data, error } = await supabase.functions.invoke('register-november-workshop', {
-        body: { participant: pData, answers, private_details },
+        body: { participant: pData, answers, private_details, mailing_opt_in: mailing_opt_in === true },
       })
       if (error) {
         let message = 'No se pudo completar la inscripción. Intentá nuevamente.'
@@ -466,6 +469,7 @@ export const useStore = create((set, get) => ({
         status: isNovemberWorkshop ? 'registered' : 'confirmed',
         attendance_mode,
         selected_date: registrationDate,
+        ...(mailing_opt_in === true ? { mailing_opt_in: true } : {}),
         survey_responses,
         payment_receipt_url
       }])

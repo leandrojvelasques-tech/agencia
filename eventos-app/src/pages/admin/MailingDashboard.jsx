@@ -219,7 +219,11 @@ export default function MailingDashboard() {
                 <ul className="space-y-1">{contact.events.map(event => <li key={event.id}>
                   {[event.title, formatDate(event.date), attendanceLabels[event.status]].filter(Boolean).join(' · ')}
                 </li>)}</ul>
-                {contact.permissionSource && <p>Autorización registrada en {contact.permissionSource}.</p>}
+                {contact.permissionSource && <p>
+                  Autorización · {contact.permissionSource}
+                  {contact.authorizedAt && ' · ' + new Date(contact.authorizedAt).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}
+                </p>}
+                {contact.consentText && <p>«{contact.consentText}»</p>}
                 {contact.permission === 'unknown' && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); authorize(contact) }}>
                   <label className="grow font-semibold">Dónde autorizó recibir invitaciones
                     <input className="form-input mt-1" value={source} required minLength={3} maxLength={300} placeholder="Por ejemplo, formulario y fecha" onChange={e => setSource(e.target.value)} />

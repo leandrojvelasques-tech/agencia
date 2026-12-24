@@ -8,7 +8,10 @@ Deno.serve(async req => {
     if (raw.length > 20000) return new Response(JSON.stringify({ success: false, error: 'La información enviada es demasiado extensa.' }), { headers, status: 400 })
     const body = JSON.parse(raw)
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
-    const { data, error } = await supabase.rpc('register_november_workshop', {
+    const registrationFunction = body.mailing_opt_in === true
+      ? 'register_november_workshop_with_mailing'
+      : 'register_november_workshop'
+    const { data, error } = await supabase.rpc(registrationFunction, {
       p_participant: body.participant, p_answers: body.answers, p_private: body.private_details,
     })
     if (error) {

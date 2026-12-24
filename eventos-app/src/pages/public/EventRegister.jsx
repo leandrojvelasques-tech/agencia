@@ -1,6 +1,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { useStore } from '../../store/useStore'
+import EventMailingOptIn from '../../components/EventMailingOptIn'
 import { supabase } from '../../lib/supabase'
 import { getPublicMeetLink } from '../../lib/publicMeetAccess'
 import { format } from 'date-fns'
@@ -83,6 +84,7 @@ export default function EventRegister({ embeddedEvent = null }) {
 
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', phone: '', telegram: '', attendance_mode: 'presencial', selected_date: '' })
   const [survey, setSurvey] = useState({})
+  const [mailingOptIn, setMailingOptIn] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showEmailWarning, setShowEmailWarning] = useState(false)
@@ -347,9 +349,9 @@ export default function EventRegister({ embeddedEvent = null }) {
   const searchParams = new URLSearchParams(window.location.search)
   const isPreview = searchParams.get('preview') === 'true'
 
-  if (event?.slug === AGENTS_EVENT_SLUG) return <AgentsEventPage event={event} registration />
+  if (event?.slug === AGENTS_EVENT_SLUG) return <AgentsEventPage event={event} registration preview={isPreview} />
 
-  if (event?.slug === NOVEMBER_WORKSHOP_SLUG) return <NovemberWorkshopRegistration event={event} registrations={regs} />
+  if (event?.slug === NOVEMBER_WORKSHOP_SLUG) return <NovemberWorkshopRegistration event={event} registrations={regs} preview={isPreview} />
 
   const latestDateStr = event ? availableDates.reduce((latest, current) => current > latest ? current : latest, event.event_date || '') : ''
   const eventDate = latestDateStr ? new Date(latestDateStr + 'T23:59:59') : new Date()
@@ -536,6 +538,7 @@ export default function EventRegister({ embeddedEvent = null }) {
       : form
     const result = await selfRegister(slug, {
       ...participant,
+      mailing_opt_in: mailingOptIn,
       attendance_mode: isCompanyRegistration ? 'virtual' : form.attendance_mode,
       survey_responses: surveyResponses,
       payment_receipt_url: paymentReceiptUrl || null,
@@ -1322,6 +1325,8 @@ export default function EventRegister({ embeddedEvent = null }) {
               })}
             </div>
           )}
+
+          <EventMailingOptIn checked={mailingOptIn} onChange={setMailingOptIn} disabled={loading || isPreview} />
 
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm font-medium px-4 py-3 rounded-[var(--radius-premium)] animate-fade-in">

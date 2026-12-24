@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useStore } from '../../store/useStore'
+import EventMailingOptIn from '../../components/EventMailingOptIn'
 import { formatArsPrice, formatPriceTierDates, getApplicablePriceTier, getArgentinaDateKey, getPriceAmount } from '../../lib/eventPricing'
 import { AI_TOOLS, ARGENTINA_PROVINCES, DOCUMENT_TYPES, MAX_DOCUMENT_SIZE, REGISTRATION_DOCUMENT_BUCKET, validateWorkshopPrivateDetails } from '../../lib/novemberRegistration'
 import './novemberWorkshopRegistration.css'
@@ -22,7 +23,7 @@ function DocumentPicker({ label, onChange, multiple = false, disabled = false, b
   </div>
 }
 
-export default function NovemberWorkshopRegistration({ event, registrations }) {
+export default function NovemberWorkshopRegistration({ event, registrations, preview = false }) {
   const navigate = useNavigate()
   const selfRegister = useStore(state => state.selfRegister)
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', phone: '', dni: '', province: 'Chubut', city: '', occupation: '', ai_tools: [], ai_other: '', paid_ai_subscription: '', student_discount: false, invoice_requested: false, invoice_cuit: '', invoice_name: '', invoice_notes: '', newsletter_opt_in: false })
@@ -83,6 +84,7 @@ export default function NovemberWorkshopRegistration({ event, registrations }) {
   }
   const submit = async eventForm => {
     eventForm.preventDefault(); setError('')
+    if (preview) return
     const privateDetails = {
       dni: form.dni.trim(),
       invoice_requested: form.invoice_requested,
@@ -105,6 +107,7 @@ export default function NovemberWorkshopRegistration({ event, registrations }) {
       for (const file of receipts) documents.push(await upload(file, 'payment_receipt'))
       if (form.student_discount) documents.push(await upload(certificate, 'student_certificate'))
       const result = await selfRegister(event.slug, {
+        mailing_opt_in: form.newsletter_opt_in,
         first_name: form.first_name.trim(), last_name: form.last_name.trim(), email: form.email.trim(), phone: form.phone.trim(), telegram: form.city.trim(), attendance_mode: 'virtual',
         private_details: privateDetails,
         survey_responses: {
@@ -179,12 +182,9 @@ export default function NovemberWorkshopRegistration({ event, registrations }) {
         {error && <p role="alert" className="text-sm text-red-700 bg-red-50 p-3 rounded-lg">{error}</p>}
         {availabilityMessage && <p id="registration-availability" role="status" className="text-sm font-semibold text-amber-900 bg-amber-50 border border-amber-200 p-4 rounded-xl">{availabilityMessage}</p>}
         {shownTier && <p className="text-sm font-bold text-[var(--color-deep-green)]">{currentTier ? 'Importe a transferir' : `Arancel desde el ${openingDateLabel}`}: {formatArsPrice(amount)}</p>}
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" disabled={busy} className="mt-1" checked={form.newsletter_opt_in} onChange={e => update('newsletter_opt_in', e.target.checked)} />
-          <span>Deseo recibir novedades sobre próximos talleres y workshops.<span className="block text-xs text-gray-600 mt-1">Usaremos tu email para avisarte de próximas actividades. Podés pedir la baja respondiendo al correo.</span></span>
-        </label>
+        <EventMailingOptIn checked={form.newsletter_opt_in} onChange={checked => update('newsletter_opt_in', checked)} disabled={busy || preview || !available} />
         <p className="text-xs text-gray-600">Al confirmar, enviaremos tus comprobantes para revisión. El envío de la inscripción no acredita por sí solo el pago ni el beneficio estudiantil.</p>
-        <button disabled={busy || !available || !currentTier} aria-describedby={availabilityMessage ? 'registration-availability' : undefined} className="btn-primary w-full justify-center disabled:opacity-50" type="submit">{busy ? 'Adjuntando archivos y registrando…' : !available ? 'Inscripción no disponible' : !currentTier && upcomingTier ? `Inscripción desde el ${openingDateLabel}` : 'Confirmar inscripción'}</button>
+        <button disabled={preview || busy || !available || !currentTier} aria-describedby={availabilityMessage ? 'registration-availability' : undefined} className="btn-primary w-full justify-center disabled:opacity-50" type="submit">{busy ? 'Adjuntando archivos y registrando…' : !available ? 'Inscripción no disponible' : !currentTier && upcomingTier ? `Inscripción desde el ${openingDateLabel}` : 'Confirmar inscripción'}</button>
       </form>
     </main>
   </div>

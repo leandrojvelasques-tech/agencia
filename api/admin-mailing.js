@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const [registrations, permissions, events] = await Promise.all([
         mailingRows('event_mailing_registrations', { order: 'registered_at.desc,id.asc' }),
-        mailingRows('event_mailing_permissions', { order: 'email.asc', select: 'email,authorized_at,authorization_source,unsubscribed_at' }),
+        mailingRows('event_mailing_permissions', { order: 'email.asc', select: 'email,authorized_at,authorization_source,consent_text,unsubscribed_at' }),
         mailingRows('events', { order: 'event_date.desc,id.asc', select: 'id,title,event_date', is_public: 'eq.true', status: 'in.(published,in_progress)' }),
       ])
       return res.status(200).json({ contacts: buildContactDirectory(registrations, permissions), events, canSend: sendingEnabled() })
@@ -35,13 +35,13 @@ module.exports = async (req, res) => {
       body: JSON.stringify({ email }),
     })
     const [permission] = await mailingRest('event_mailing_permissions', {
-      email: `eq.${email}`, unsubscribed_at: 'is.null', select: 'authorization_source',
+      email: `eq.${email}`, unsubscribed_at: 'is.null', authorized_at: 'is.null', select: 'authorization_source,authorized_at',
     }, {
       method: 'PATCH', headers: { Prefer: 'return=representation' },
       body: JSON.stringify({ authorization_source: source, authorized_at: new Date().toISOString() }),
     })
-    if (!permission) return res.status(409).json({ error: 'Este correo ya solicitó la baja de invitaciones.' })
-    return res.status(200).json({ permission: 'authorized', permissionSource: permission.authorization_source })
+    if (!permission) return res.status(409).json({ error: 'El estado de este correo cambió. Actualizá la lista para revisarlo.' })
+    return res.status(200).json({ permission: 'authorized', permissionSource: permission.authorization_source, authorizedAt: permission.authorized_at })
   } catch {
     return res.status(503).json({ error: 'No se pudo consultar o guardar la base de Mailing. Volvé a intentar.' })
   }
