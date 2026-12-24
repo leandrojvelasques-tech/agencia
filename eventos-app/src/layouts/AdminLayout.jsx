@@ -5,7 +5,6 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 
 const NAV_ITEMS = [
   { to: '/admin/eventos', icon: 'event', label: 'Eventos' },
-  { to: '/admin/crm', icon: 'dashboard_customize', label: 'CRM Contenidos' },
   { to: '/admin/presupuestos', icon: 'request_quote', label: 'Presupuestos' },
   { to: '/admin/clientes', icon: 'groups', label: 'Clientes' },
   { to: '/admin/reportes-clientes', icon: 'insights', label: 'Reportes de clientes' },
@@ -66,7 +65,6 @@ export default function AdminLayout() {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/admin/crm'}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => `
                 flex items-center gap-3 px-4 py-3 rounded-[var(--radius-premium)] text-sm font-semibold transition-all

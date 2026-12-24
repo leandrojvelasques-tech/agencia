@@ -18,9 +18,6 @@ import SettingsDashboard from './pages/admin/SettingsDashboard'
 import WorkshopBilling from './pages/admin/WorkshopBilling'
 
 // CRM Pages
-import CrmDashboard from './pages/admin/CrmDashboard'
-import CrmSatisfactionDashboard from './pages/admin/CrmSatisfactionDashboard'
-import CrmPublicationCreate from './pages/admin/CrmPublicationCreate'
 import CrmClientsDashboard from './pages/admin/CrmClientsDashboard'
 import CrmReportsDashboard from './pages/admin/CrmReportsDashboard'
 import CrmClientCreate from './pages/admin/CrmClientCreate'
@@ -102,10 +99,10 @@ export default function App() {
           <Route path="plantillas" element={<AgendaTemplatesDashboard />} />
           <Route path="configuracion" element={<SettingsDashboard />} />
           
-          {/* CRM Private Routes */}
-          <Route path="crm" element={<CrmDashboard />} />
-          <Route path="crm/publicacion/nueva" element={<CrmPublicationCreate />} />
-          <Route path="crm/publicacion/:id/editar" element={<CrmPublicationCreate />} />
+          <Route path="crm" element={<Navigate to="/admin/eventos" replace />} />
+          <Route path="crm/publicacion/*" element={<Navigate to="/admin/eventos" replace />} />
+
+          {/* Presentaciones */}
           <Route path="crm/presentaciones" element={<CrmPresentationsDashboard />} />
           <Route path="crm/presentaciones/nueva" element={<CrmPresentationEditor />} />
           <Route path="crm/presentaciones/:id/editar" element={<CrmPresentationEditor />} />
