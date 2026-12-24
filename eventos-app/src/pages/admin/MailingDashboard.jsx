@@ -9,7 +9,9 @@ const deliveryLabels = {
 }
 const formatSearch = value => (value || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const formatDate = date => date ? date.slice(0, 10).split('-').reverse().join('/') : ''
-const formatTimestamp = date => new Date(date).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
+const formatTimestamp = date => new Date(date).toLocaleString('es-AR', {
+  timeZone: 'America/Argentina/Buenos_Aires', hourCycle: 'h23',
+})
 const contactCount = count => `${count} ${count === 1 ? 'contacto' : 'contactos'}`
 const authorizedCount = count => `${count} ${count === 1 ? 'autorizado' : 'autorizados'}`
 const pageSize = 25
@@ -255,7 +257,7 @@ export default function MailingDashboard() {
                   {[event.title, formatDate(event.date), attendanceLabels[event.status]].filter(Boolean).join(' · ')}
                 </li>)}</ul>
                 {contact.permissionSource && <p>
-                  Autorización · {contact.permissionSource}
+                  {contact.unsubscribedAt ? 'Autorización anterior' : 'Autorización'} · {contact.permissionSource}
                   {contact.authorizedAt && ' · ' + formatTimestamp(contact.authorizedAt)}
                 </p>}
                 {contact.consentText && <p>«{contact.consentText}»</p>}
