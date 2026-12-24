@@ -5,6 +5,7 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import NovemberWorkshopConfirmation from './NovemberWorkshopConfirmation'
 import { NOVEMBER_WORKSHOP_SLUG } from '../../lib/novemberRegistration'
+import { decemberCalendar } from '../../lib/decemberCalendar'
 
 const formatRegistrationDates = (selectedDate, event) => {
   const dates = selectedDate
@@ -29,13 +30,15 @@ export default function EventConfirmation() {
       setLoading(false)
     }
     loadEvent()
-  }, [slug])
+  }, [slug, getEventBySlug])
 
   if (loading) return <div className="min-h-screen flex items-center justify-center p-4">Cargando...</div>
 
   if (slug === NOVEMBER_WORKSHOP_SLUG && event) {
     return <NovemberWorkshopConfirmation event={event} />
   }
+
+  const calendar = decemberCalendar(event, location.state?.selectedDate)
 
   return (
     <div className="min-h-screen bg-[var(--color-refined-gray)] flex items-center justify-center p-4">
@@ -63,7 +66,7 @@ export default function EventConfirmation() {
               </div>
               <div className="flex items-center gap-3 text-sm">
                 <span className="material-symbols-outlined text-lg text-[var(--color-deep-green)]/50">schedule</span>
-                <span className="font-medium">{event.start_time} hs · {event.duration_minutes} minutos</span>
+                <span className="font-medium">{calendar?.schedule || `${event.start_time} hs · ${event.duration_minutes} minutos`}</span>
               </div>
               {event.organizer && (
                 <div className="flex items-center gap-3 text-sm">
@@ -72,6 +75,17 @@ export default function EventConfirmation() {
                 </div>
               )}
             </div>
+            {calendar && (
+              <div className="mt-5 border-t border-[var(--color-deep-green)]/10 pt-5 text-center">
+                <a href={calendar.href} target="_blank" rel="noopener noreferrer" className="btn-primary w-full !px-3" aria-describedby="calendar-help">
+                  <span aria-hidden="true" className="material-symbols-outlined text-xl">event_available</span>
+                  Agregar a Google Calendar
+                </a>
+                <p id="calendar-help" className="mt-3 text-sm text-[var(--color-dark-gray)]">
+                  En la pestaña que se abre, tocá <strong>Guardar</strong>.
+                </p>
+              </div>
+            )}
           </div>
         )}
 
