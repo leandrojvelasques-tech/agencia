@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
 const permissionLabels = { authorized: 'Autorizado', unknown: 'Sin autorización registrada', unsubscribed: 'Dado de baja' }
+const views = [
+  ['unknown', 'Pendientes'], ['authorized', 'Autorizados'], ['unsubscribed', 'Dados de baja'], ['', 'Todos'],
+]
 const attendanceLabels = { attended: 'Asistió', registered: 'Inscripto', cancelled: 'Inscripción cancelada' }
 const deliveryLabels = {
   accepted: 'Aceptados por Brevo', rejected: 'Rechazados por Brevo', uncertain: 'Pendientes de verificar',
@@ -63,13 +66,43 @@ function PersonalInvitation({ email }) {
   </div>
 }
 
+function ManualOptOut({ contact, channels, onConfirm, saving }) {
+  const [open, setOpen] = useState(false)
+  const [channel, setChannel] = useState('')
+  if (!open) return (
+    <button type="button" disabled={saving} onClick={() => setOpen(true)}
+      className="inline-flex items-center gap-2 py-2 font-semibold text-red-800 hover:underline">
+      <span className="material-symbols-outlined text-lg" aria-hidden="true">unsubscribe</span>
+      Registrar baja manual
+    </button>
+  )
+  return <form className="space-y-3 rounded-xl border border-red-900/15 bg-white p-4"
+    onSubmit={e => { e.preventDefault(); if (channel && !saving) onConfirm(channel) }}>
+    <p className="font-bold text-red-900">Registrar baja manual</p>
+    <p className="break-words">Se excluirá a <strong>{contact.email}</strong> de las próximas invitaciones. Se conservan sus inscripciones y no se envía ningún correo.</p>
+    <label className="block font-semibold">¿Cómo te pidió la baja?
+      <select className="form-input mt-1" required value={channel} onChange={e => setChannel(e.target.value)} disabled={saving}>
+        <option value="">Elegí un medio</option>
+        {channels.map(value => <option key={value} value={value}>{value}</option>)}
+      </select>
+    </label>
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="submit" className="rounded-lg bg-red-800 px-4 py-3 font-bold text-white disabled:opacity-50" disabled={!channel || saving}>
+        {saving ? 'Guardando…' : 'Confirmar baja'}
+      </button>
+      <button type="button" className="p-2 font-semibold underline" disabled={saving} onClick={() => { setOpen(false); setChannel('') }}>Cancelar</button>
+    </div>
+  </form>
+}
+
 export default function MailingDashboard() {
   const [directory, setDirectory] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [search, setSearch] = useState('')
   const [audience, setAudience] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('unknown')
+  const [notice, setNotice] = useState('')
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState('')
   const [source, setSource] = useState('')
@@ -94,26 +127,43 @@ export default function MailingDashboard() {
   const eventOptions = [...new Map(contacts.flatMap(contact => contact.events).map(event => [event.id, event])).values()]
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   const query = formatSearch(search.trim())
-  const filtered = contacts.filter(contact => {
-    if (status && contact.permission !== status) return false
+  const matches = contacts.filter(contact => {
     if (audience === 'guests' && !contact.guest) return false
-    if (audience && audience !== 'guests' && !contact.events.some(event => event.id === audience)) return false
-    return formatSearch([contact.firstName, contact.lastName, contact.email, contact.city, contact.occupation].join(' ')).includes(query)
+    if (audience === 'manual' && !contact.manual) return false
+    if (audience && !['guests', 'manual'].includes(audience) && !contact.events.some(event => event.id === audience)) return false
+    return formatSearch([contact.firstName, contact.lastName, contact.email, contact.company, contact.city, contact.occupation].join(' ')).includes(query)
   })
+  const filtered = status ? matches.filter(contact => contact.permission === status) : matches
   const eligible = filtered.filter(contact => contact.permission === 'authorized')
   const maxPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const visiblePage = Math.min(page, maxPage)
 
-  async function authorize(contact) {
+  function resetSelection() {
+    setPage(0)
+    setSelected('')
+    setSource('')
+    setNotice('')
+    if (!sending) setDraft(null)
+  }
+
+  async function recordDecision(contact, channel) {
+    if (saving || sending) return
     setSaving(true)
     setError('')
+    setNotice('')
     try {
-      const permission = await mailingRequest({ email: contact.email, source })
+      const permission = await mailingRequest(channel
+        ? { action: 'manual-unsubscribe', email: contact.email, channel }
+        : { action: 'authorize', email: contact.email, source })
       setDirectory(previous => ({
         ...previous,
         contacts: previous.contacts.map(item => item.email === contact.email ? { ...item, ...permission } : item),
       }))
       setSource('')
+      setDraft(null)
+      setSelected('')
+      setNotice(channel ? `Baja registrada para ${contact.email}. Podés verla en «Dados de baja».`
+        : `Autorización registrada para ${contact.email}. Podés verla en «Autorizados».`)
     } catch (reason) {
       setError(reason.message)
     } finally {
@@ -163,7 +213,11 @@ export default function MailingDashboard() {
           <h1 className="text-3xl font-extrabold text-[var(--color-deep-green)]">Mailing</h1>
           <p className="mt-1 text-sm">Contactos de eventos e invitaciones.</p>
         </div>
-        {directory && <button type="button" className="btn-primary" onClick={() => { setEditing(!editing); setDraft(null) }} disabled={sending}>
+        {directory && <button type="button" className="btn-primary" onClick={() => {
+          if (!editing) { resetSelection(); setStatus('authorized') }
+          setEditing(!editing)
+          setDraft(null)
+        }} disabled={sending || saving}>
           {editing ? 'Cerrar invitación' : 'Preparar invitación'}
         </button>}
       </header>
@@ -213,37 +267,48 @@ export default function MailingDashboard() {
       </section>}
 
       {directory && <section aria-label="Base de contactos" className="card overflow-hidden">
-        <div className="grid gap-3 border-b border-[var(--color-deep-green)]/10 p-4 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 p-4 pb-0 lg:grid-cols-4" role="group" aria-label="Estado de invitaciones">
+          {views.map(([value, label]) => {
+            const count = value ? matches.filter(contact => contact.permission === value).length : matches.length
+            const active = status === value
+            return <button type="button" key={label} aria-pressed={active} disabled={saving || sending}
+              className={`flex flex-wrap items-center justify-between gap-1 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-colors ${active
+                ? 'border-[var(--color-deep-green)] bg-[var(--color-deep-green)] text-white'
+                : 'border-[var(--color-deep-green)]/20 text-[var(--color-deep-green)] hover:bg-[var(--color-light-green)]/15'}`}
+              onClick={() => { resetSelection(); setStatus(value) }}>
+              {label}<span className={`rounded-full px-2 text-xs font-bold leading-6 tabular-nums ${active ? 'bg-white/15' : 'bg-[var(--color-light-green)]/25'}`}>{count}</span>
+            </button>
+          })}
+        </div>
+        <div className="grid gap-3 border-b border-[var(--color-deep-green)]/10 p-4 md:grid-cols-2">
           <label className="text-sm font-semibold">Buscar
-            <input className="form-input mt-1" type="search" value={search} placeholder="Nombre, email, ciudad u ocupación" onChange={e => { setSearch(e.target.value); setPage(0) }} />
+            <input className="form-input mt-1" type="search" disabled={saving || sending} value={search} placeholder="Nombre, email, empresa, ciudad u ocupación" onChange={e => { setSearch(e.target.value); resetSelection() }} />
           </label>
           <label className="text-sm font-semibold">Evento o grupo
-            <select className="form-input mt-1" value={audience} onChange={e => { setAudience(e.target.value); setPage(0) }}>
-              <option value="">Todos los eventos</option>
+            <select className="form-input mt-1" disabled={saving || sending} value={audience} onChange={e => { setAudience(e.target.value); resetSelection() }}>
+              <option value="">Todos los eventos y grupos</option>
+              <option value="manual">Agregados manualmente</option>
               <option value="guests">Invitados del 29 de diciembre</option>
               {eventOptions.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
             </select>
           </label>
-          <label className="text-sm font-semibold">Estado de invitaciones
-            <select className="form-input mt-1" value={status} onChange={e => { setStatus(e.target.value); setPage(0) }}>
-              <option value="">Todos los estados</option>
-              {Object.entries(permissionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
         </div>
-        <p className="px-4 py-3 text-sm" aria-live="polite">{contactCount(filtered.length)} · {authorizedCount(eligible.length)} para invitaciones</p>
+        {notice && <p role="status" className="mx-4 mt-3 break-words rounded-lg bg-[var(--color-light-green)]/25 p-3 text-sm font-semibold">{notice}</p>}
+        <p className="px-4 py-3 text-sm" aria-live="polite">{contactCount(filtered.length)} · {status === 'unknown'
+          ? 'Sin autorización registrada para invitaciones'
+          : status === 'unsubscribed' ? 'Excluidos de las invitaciones' : authorizedCount(eligible.length) + ' para invitaciones'}</p>
         {filtered.length === 0 && <p className="px-4 pb-4 text-sm">No hay contactos para estos filtros.</p>}
         <ul className="divide-y divide-[var(--color-deep-green)]/10">
           {filtered.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize).map(contact => {
             const expanded = selected === contact.email
             return <li className="px-4" key={contact.email}>
               <button className="grid w-full gap-2 py-4 text-left md:grid-cols-[1.4fr_1fr_1fr_auto] md:items-center" type="button" aria-expanded={expanded}
-                onClick={() => { setSelected(expanded ? '' : contact.email); setSource('') }} disabled={saving}>
+                onClick={() => { setSelected(expanded ? '' : contact.email); setSource(''); setNotice('') }} disabled={saving || sending}>
                 <span className="min-w-0 break-words">
                   <span className="block font-bold">{[contact.firstName, contact.lastName].filter(Boolean).join(' ') || 'Sin nombre registrado'}</span>
                   <span className="block text-sm">{contact.email}</span>
                 </span>
-                <span className="min-w-0 break-words text-sm">{[contact.city, contact.occupation].filter(Boolean).join(' · ') || '—'}</span>
+                <span className="min-w-0 break-words text-sm">{[contact.company, contact.city, contact.occupation].filter(Boolean).join(' · ') || '—'}</span>
                 <span className="text-sm">
                   {contact.guest && <span className="mb-1 block font-semibold text-[var(--color-deep-green)]">Invitado del 29/12</span>}
                   {permissionLabels[contact.permission]}
@@ -252,7 +317,8 @@ export default function MailingDashboard() {
               </button>
               {expanded && <div className="space-y-3 rounded-lg bg-[var(--color-refined-gray)] p-4 mb-4 text-sm">
                 <h3 className="font-bold">Historial de eventos</h3>
-                {!contact.events.length && <p>Suscripción sin inscripciones a eventos.</p>}
+                {!contact.events.length && <p>Sin inscripciones a eventos.</p>}
+                {contact.manual && <p>Contacto agregado manualmente.</p>}
                 <ul className="space-y-1">{contact.events.map(event => <li key={event.id}>
                   {[event.title, formatDate(event.date), attendanceLabels[event.status]].filter(Boolean).join(' · ')}
                 </li>)}</ul>
@@ -261,14 +327,16 @@ export default function MailingDashboard() {
                   {contact.authorizedAt && ' · ' + formatTimestamp(contact.authorizedAt)}
                 </p>}
                 {contact.consentText && <p>«{contact.consentText}»</p>}
-                {contact.unsubscribedAt && <p className="font-semibold">Baja registrada el {formatTimestamp(contact.unsubscribedAt)}. Este contacto queda fuera de las próximas invitaciones.</p>}
+                {contact.unsubscribedAt && <p className="font-semibold">Baja registrada el {formatTimestamp(contact.unsubscribedAt)} · {contact.unsubscribeChannel}. Este contacto queda fuera de las próximas invitaciones.</p>}
                 {directory.canCopyInvitation && contact.permission !== 'unsubscribed' && <PersonalInvitation email={contact.email} />}
-                {contact.permission === 'unknown' && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); authorize(contact) }}>
+                {contact.permission === 'unknown' && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); recordDecision(contact) }}>
                   <label className="grow font-semibold">Dónde autorizó recibir invitaciones
                     <input className="form-input mt-1" value={source} required minLength={3} maxLength={300} placeholder="Por ejemplo, formulario y fecha" onChange={e => setSource(e.target.value)} />
                   </label>
-                  <button className="btn-secondary" type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Registrar autorización'}</button>
+                  <button className="btn-secondary" type="submit" disabled={saving || sending}>Registrar autorización</button>
                 </form>}
+                {contact.permission !== 'unsubscribed' && <ManualOptOut contact={contact} channels={directory.manualChannels}
+                  saving={saving || sending} onConfirm={channel => recordDecision(contact, channel)} />}
               </div>}
             </li>
           })}

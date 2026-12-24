@@ -40,7 +40,8 @@ test('Baja personal, copia para Gmail y baja desde HTML compartido', async t => 
       [...contacts.values()].find(row => row.unsubscribe_token === filter('unsubscribe_token'))
     if (!match || (match.unsubscribed_at && url.searchParams.get('unsubscribed_at') === 'is.null')) return Response.json([])
     if (init.method === 'PATCH') {
-      assert.deepEqual(Object.keys(body), ['unsubscribed_at'])
+      assert.deepEqual(Object.keys(body).sort(), ['last_unsubscribe_channel', 'unsubscribed_at'])
+      assert.equal(body.last_unsubscribe_channel, 'Enlace personal')
       Object.assign(match, body)
     }
     return Response.json([match])
@@ -88,4 +89,57 @@ test('Baja personal, copia para Gmail y baja desde HTML compartido', async t => 
   const directory = buildContactDirectory([], [...contacts.values()])
   assert.equal(directory.length, 2)
   assert.ok(directory.every(row => row.permission === 'unsubscribed' && row.unsubscribedAt))
+  assert.ok(directory.every(row => row.unsubscribeChannel === 'Enlace personal'))
+})
+
+test('Un contacto manual no concede permiso y la baja conserva la primera decisión', async t => {
+  const email = 'ana@example.test'
+  const row = { email, manual_first_name: 'Ana', manual_last_name: 'Ríos', manual_company: 'Organización', manual_added_at: '2026-12-23' }
+  const contacts = () => buildContactDirectory([], [row])
+  assert.equal(contacts()[0].permission, 'unknown')
+  assert.equal(contacts()[0].company, 'Organización')
+  assert.equal(contacts()[0].manual, true)
+  assert.deepEqual(contacts()[0].events, [])
+  const merged = buildContactDirectory([{ email: 'ANA@example.test', event_id: '1' }], [row])
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].firstName, 'Ana')
+  assert.equal(merged[0].events.length, 1)
+  process.env.VITE_SUPABASE_URL = 'https://fixture.invalid'
+  process.env.VITE_SUPABASE_ANON_KEY = 'fixture'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture'
+  let messages = 0
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input)
+    if (url.hostname === 'api.brevo.com') messages++
+    if (url.pathname === '/auth/v1/user') return Response.json({
+      email: init.headers.Authorization === 'Bearer admin' ? 'info@leandrovelasques.com.ar' : 'other@example.test',
+      email_confirmed_at: '2026-12-23',
+    })
+    assert.ok(url.pathname.endsWith('/event_mailing_permissions'))
+    assert.equal(url.searchParams.get('email'), 'eq.' + email)
+    if (init.method === 'PATCH') {
+      assert.equal(url.searchParams.get('unsubscribed_at'), 'is.null')
+      if (row.unsubscribed_at) return Response.json([])
+      Object.assign(row, JSON.parse(init.body))
+    }
+    return Response.json([row])
+  })
+  const update = (channel, role = 'admin', action = 'manual-unsubscribe') => admin({
+    method: 'POST', headers: { authorization: 'Bearer ' + role }, body: { action, email: ' Ana@Example.test ', channel },
+  }, {
+    setHeader() {}, status(code) { this.code = code; return this },
+    json(data) { return { code: this.code, data } },
+  })
+  assert.equal((await update('WhatsApp', 'other')).code, 403)
+  assert.equal((await update('Enlace personal')).code, 400)
+  assert.equal((await update('WhatsApp', 'admin', 'wrong-action')).code, 400)
+  assert.equal(contacts()[0].permission, 'unknown')
+  const result = await update('WhatsApp')
+  assert.equal(result.code, 200)
+  assert.equal(result.data.permission, 'unsubscribed')
+  assert.equal((await update('Teléfono')).code, 409)
+  assert.equal(contacts()[0].unsubscribeChannel, 'WhatsApp')
+  assert.ok(contacts()[0].unsubscribedAt)
+  assert.equal(contacts()[0].authorizedAt, null)
+  assert.equal(messages, 0)
 })

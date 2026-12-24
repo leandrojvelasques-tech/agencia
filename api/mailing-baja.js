@@ -58,7 +58,7 @@ module.exports = async (req, res) => {
     const filter = { unsubscribe_token: `eq.${token}`, select: 'email' }
     const [updated] = await mailingRest('event_mailing_permissions', { ...filter, unsubscribed_at: 'is.null' }, {
       method: 'PATCH', headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ unsubscribed_at: new Date().toISOString() }),
+      body: JSON.stringify({ unsubscribed_at: new Date().toISOString(), last_unsubscribe_channel: 'Enlace personal' }),
     })
     if (!updated) {
       const [previous] = await mailingRest('event_mailing_permissions', filter)

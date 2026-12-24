@@ -5,6 +5,8 @@ const {
   sendInvitation, sendingEnabled, verifyMailingAdmin, personalUnsubscribeLink, decemberEvent, site,
 } = require('../lib/eventMailing')
 
+const manualChannels = ['WhatsApp', 'Correo electrónico', 'Teléfono', 'En persona', 'Otro medio']
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store')
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido.' })
@@ -14,18 +16,21 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const [registrations, permissions, events] = await Promise.all([
         mailingRows('event_mailing_registrations', { order: 'registered_at.desc,id.asc' }),
-        mailingRows('event_mailing_permissions', { order: 'email.asc', select: 'email,authorized_at,authorization_source,consent_text,unsubscribed_at' }),
+        mailingRows('event_mailing_permissions', {
+          order: 'email.asc',
+          select: 'email,authorized_at,authorization_source,consent_text,unsubscribed_at,last_unsubscribe_channel,manual_added_at,manual_first_name,manual_last_name,manual_company',
+        }),
         mailingRows('events', { order: 'event_date.desc,id.asc', select: 'id,title,slug,event_date', is_public: 'eq.true', status: 'in.(published,in_progress)' }),
       ])
       return res.status(200).json({ contacts: buildContactDirectory(registrations, permissions), events, canSend: sendingEnabled(),
-        canCopyInvitation: events.some(event => event.slug === decemberEvent) })
+        canCopyInvitation: events.some(event => event.slug === decemberEvent), manualChannels })
     }
 
     if (req.body?.action === 'send') return await dispatch(req.body, res)
 
     const email = normalizeEmail(req.body?.email)
+    if (!emailPattern.test(email) || /[,;<>]/.test(email)) return res.status(400).json({ error: 'Email no válido.' })
     if (req.body?.action === 'copy-invitation') {
-      if (!emailPattern.test(email) || /[,;<>]/.test(email)) return res.status(400).json({ error: 'Email no válido.' })
       const [event] = await mailingRest('events', {
         slug: `eq.${decemberEvent}`, is_public: 'eq.true', status: 'in.(published,in_progress)', select: 'id',
       })
@@ -35,19 +40,43 @@ module.exports = async (req, res) => {
       const template = await readFile(join(__dirname, '../private/invitacion-30-dias-ia.html'), 'utf8')
       return res.status(200).json({ html: template.replace(`${site}/mailing/baja"`, url + '"') })
     }
+    const optOut = req.body?.action === 'manual-unsubscribe'
+    if (req.body?.action && !optOut && req.body.action !== 'authorize') {
+      return res.status(400).json({ error: 'Acción no válida.' })
+    }
     const source = typeof req.body?.source === 'string' ? req.body.source.trim() : ''
-    if (!emailPattern.test(email) || source.length < 3 || source.length > 300) {
+    if (optOut && !manualChannels.includes(req.body.channel)) {
+      return res.status(400).json({ error: 'Elegí cómo te pidieron la baja.' })
+    }
+    if (!optOut && (source.length < 3 || source.length > 300)) {
       return res.status(400).json({ error: 'Indicá dónde quedó registrada la autorización.' })
     }
-    const [registration] = await mailingRest('event_mailing_registrations', {
-      email: `eq.${email}`, select: 'id', limit: 1,
+    const [existing] = await mailingRest('event_mailing_permissions', {
+      email: `eq.${email}`, select: 'manual_added_at,authorized_at,unsubscribed_at', limit: 1,
     })
-    if (!registration) return res.status(404).json({ error: 'El correo no figura entre los inscriptos.' })
+    if (!existing?.manual_added_at && !existing?.authorized_at && !existing?.unsubscribed_at) {
+      const [registration] = await mailingRest('event_mailing_registrations', {
+        email: `eq.${email}`, select: 'id', limit: 1,
+      })
+      if (!registration) return res.status(404).json({ error: 'El correo no figura en Mailing.' })
+    }
 
-    await mailingRest('event_mailing_permissions', { on_conflict: 'email' }, {
+    if (!existing) await mailingRest('event_mailing_permissions', { on_conflict: 'email' }, {
       method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' },
       body: JSON.stringify({ email }),
     })
+    if (optOut) {
+      const [updated] = await mailingRest('event_mailing_permissions', {
+        email: `eq.${email}`, unsubscribed_at: 'is.null', select: 'unsubscribed_at,last_unsubscribe_channel',
+      }, {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ unsubscribed_at: new Date().toISOString(), last_unsubscribe_channel: req.body.channel }),
+      })
+      if (!updated) return res.status(409).json({ error: 'La baja ya estaba registrada. Actualizá la lista.' })
+      return res.status(200).json({
+        permission: 'unsubscribed', unsubscribedAt: updated.unsubscribed_at, unsubscribeChannel: updated.last_unsubscribe_channel,
+      })
+    }
     const [permission] = await mailingRest('event_mailing_permissions', {
       email: `eq.${email}`, unsubscribed_at: 'is.null', authorized_at: 'is.null', select: 'authorization_source,authorized_at',
     }, {
