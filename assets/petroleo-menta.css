@@ -1,0 +1,202 @@
+/* Identidad compartida por las páginas institucionales. */
+:root {
+  --lv-display: "Space Grotesk", "Manrope", Arial, sans-serif;
+  --lv-title: #123831;
+  --lv-accent: #146853;
+  --lv-body: #334d4b;
+  --lv-primary: #164e49;
+  --lv-paper: #f7f5ee;
+  --lv-orange: #ff995c;
+  --lv-ivory: linear-gradient(112deg, #f7f5ee, #f1f4ef);
+  --lv-mint: linear-gradient(112deg, #e3f2ec, #d9eeea);
+  --lv-sky: linear-gradient(104deg, #fff6e8, #faf9ed 42%, #daf8ed);
+  --lv-dark: linear-gradient(110deg, #11393e, #145453);
+  --lv-band: linear-gradient(113deg, #183f3c, #14604f);
+}
+html[data-font] { --display: var(--lv-display); scroll-padding-top: 100px; }
+html body { background: var(--lv-ivory); color: var(--lv-title); }
+body .site-header {
+  min-height: clamp(5rem, 6.3vw, 6.25rem);
+  padding: .8rem max(5%, (100% - 1320px) / 2);
+  gap: 1.3rem;
+  background: var(--lv-sky);
+  border-bottom: 1px solid #285a4721;
+  box-shadow: none;
+}
+.site-header .brand { width: clamp(182px, 16.3vw, 235px); }
+.site-header .brand img, footer.wrap > img { mix-blend-mode: multiply; }
+body .site-header nav { gap: clamp(1rem, 1.95vw, 2.1rem); font-size: clamp(.85rem, 1.01vw, .96rem); }
+body .site-header nav .nav-contact {
+  border: 1px solid #477762; color: #184a3a; background: transparent;
+  padding: .65rem 1.2rem; border-radius: 100px; box-shadow: none;
+}
+body .site-header nav .nav-contact:hover { background: var(--lv-primary); color: white; text-decoration: none; }
+.site-header .nav-contact span { margin-left: .45rem; }
+main :is(h1,h2), main .service-heading { font-family: var(--lv-display); }
+main :is(h1,h2) em { font-style: normal; font-weight: inherit; }
+main :is(.eyebrow, .service-label) { font-family: var(--lv-display); }
+body main .button, .lv-event .button {
+  min-height: 46px; justify-content: center; align-items: center; padding: .9rem 1.45rem;
+  gap: .96rem; border-radius: 100px; border: 1px solid transparent;
+  background: var(--lv-primary); color: white; font-size: .94rem; font-weight: 700;
+  line-height: 1.4; text-align: center; box-shadow: none;
+  transition: background-color .18s, box-shadow .18s;
+}
+body main .button:hover { background: #0b3932; color: white; }
+body main :is(.lv-hero,.home-marketing,.contact,.training-contact,.marketing-service-hero,.cv-download,.contact-page) .button {
+  background: var(--lv-orange); color: #102f2b; border-color: transparent;
+}
+body main :is(.lv-hero,.home-marketing,.contact,.training-contact,.marketing-service-hero,.cv-download,.contact-page) .button:hover {
+  background: #ffb77f; color: #102f2b; box-shadow: 0 6px 20px #6326091a;
+}
+body .section { padding-block: clamp(3.8rem, 6.45vw, 6.2rem); }
+main .dot { background: #df7540; }
+body main :is(.contact,.training-contact,.training-approach,.marketing-clients,.cv-profile,.cv-experience) {
+  background: var(--lv-band);
+  color: #faf8f2;
+  border: 0;
+}
+body main :is(.contact,.training-contact,.training-approach) h2 { color: #fffbf1; }
+body main :is(.contact,.training-contact,.training-approach) :is(h2 em,.eyebrow) { color: #ffbe93; }
+body main :is(.contact,.training-contact) :is(p:not(.eyebrow),.contact-note) { color: #e9f4ee; }
+body main :is(.contact,.home-marketing,.training-contact,.marketing-clients,.lv-event,.cv-experience) :focus-visible { outline-color: #ffcca9; }
+body main .contact, .lv-event { position: relative; isolation: isolate; overflow: hidden; }
+body main .contact::before, .lv-event::before, .home-marketing::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  width: 76%; height: 176%; top: -40%; right: -13%;
+  background: url("ondas-menta.svg") center/100% 100% no-repeat;
+}
+body main .contact::before { opacity: .46; }
+body footer.wrap {
+  background: linear-gradient(112deg,#f3f3ed,#e5f0eb); border-top: 1px solid #1238311a;
+  width: 100%; max-width: none; padding-inline: max(6%, (100% - 1320px) / 2);
+}
+body footer.wrap p { color: var(--lv-body); }
+
+/* Inicio: mismos servicios y casos, en el orden de la nueva portada. */
+.lv-home .services { background: linear-gradient(112deg, #edf5ef, #deede9); }
+.lv-home .services-intro .eyebrow, .lv-home .news-intro .eyebrow { color: #85492d; }
+.lv-home .service-strip > a:nth-child(n) {
+  background: transparent; border: 0; border-top: 1px solid #829e93; border-radius: 0;
+  box-shadow: none; padding: 1.65rem .6rem .75rem 0; position: relative;
+}
+.lv-home .service-strip > a::before {
+  content: ""; position: absolute; left: .35rem; top: -7px; width: 13px; height: 13px;
+  background: #df7540; border-radius: 50%; box-shadow: 0 0 0 4px #edf5ef;
+}
+.lv-home .service-strip > a:hover { border-color: var(--lv-accent); }
+.lv-home .service-strip svg { border-radius: 50%; background: #f8fcfa; box-shadow: none; }
+.lv-home .service-strip strong { font-family: var(--lv-display); color: var(--lv-title); }
+.lv-home .service-strip .service-label { color: #85492d; }
+.lv-home :is(.training-home, .novedades) { background: var(--lv-ivory); }
+.lv-home :is(.training-home, .development-home, .home-marketing) h2.service-heading {
+  color: var(--lv-title); letter-spacing: -.05em; font: 600 clamp(2.2rem, 4vw, 3.75rem)/1.08 var(--lv-display);
+}
+.lv-home :is(.training-home, .development-home) h2.service-heading em { color: var(--lv-accent); }
+.lv-home .training-copy > .training-key { border-color: #df7540; }
+.lv-home .training-intro { align-items: center; }
+.lv-training-photos { min-width: 0; padding-right: 1rem; }
+.lv-training-photo { position: relative; isolation: isolate; }
+.lv-training-photo + .lv-training-photo:not([hidden]) { margin-top: 1rem; }
+.lv-training-photo[hidden] + .lv-training-photo { margin-top: 0; }
+.lv-training-photo::before {
+  content: ""; position: absolute; z-index: -1; inset: 1rem -1rem 2.45rem 1rem;
+  background: linear-gradient(120deg,#bbe5d4,#51ae96); border-radius: 1.3rem 20% 1.3rem 1.3rem;
+}
+.lv-training-photo > img, .lv-training-photo .training-workshop-frame {
+  display: block; width: 100%; height: auto; aspect-ratio: 1.48;
+  border: 0; padding: 0; border-radius: 1.3rem 20% 1.3rem 1.3rem; overflow: hidden;
+  box-shadow: 0 12px 30px #16392c15; object-fit: cover;
+}
+.lv-training-photo .training-workshop-frame { background: #143f3c; }
+.lv-training-photo .training-workshop-frame img { height: 100%; width: 100%; object-fit: contain; }
+.lv-training-photo figcaption { font-size: .85rem; color: var(--lv-body); margin-top: 2rem; }
+.lv-training-photo figcaption span { display: block; font-size: .72rem; font-weight: 700; color: #85492d; letter-spacing: .08em; }
+.lv-photo-options:not([hidden]) { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .85rem; }
+.lv-photo-options button { min-height: 44px; color: var(--lv-title); border: 1px solid #719589; background: transparent; border-radius: 50px; padding: .45rem 1rem; cursor: pointer; font-size: .87rem; font-weight: 600; }
+.lv-photo-options button[aria-pressed=true] { background: var(--lv-primary); border-color: var(--lv-primary); color: white; }
+.lv-home .home-marketing.section { background: var(--lv-dark); position: relative; isolation: isolate; overflow: hidden; border: 0; }
+.lv-home .home-marketing::before { width: 76%; height: 105%; top: 0; left: -11%; transform: rotate(-22deg); opacity: .75; }
+.lv-home .home-marketing-work { order: -1; }
+.lv-home .home-marketing .marketing-intro-copy h2.service-heading { color: #fffbf1; }
+.lv-home .home-marketing .marketing-intro-copy h2 em { color: #a8e8cf; }
+.lv-home .home-marketing .marketing-intro-copy > p:not(.eyebrow), .lv-home .home-marketing-action p, .lv-home .home-marketing-work figcaption { color: #e9f4ee; }
+.lv-home .home-marketing-collage::before { background: transparent; }
+.lv-home .home-marketing-piece { background: #faf9f3; border: none; border-radius: 1.1rem; box-shadow: 0 16px 40px #0b261d30; }
+.lv-home .home-marketing-piece img { border-radius: .85rem; }
+.lv-home .home-marketing-open { padding: .65rem 1rem; border-radius: 3rem; border-color: transparent; color: #123831; }
+.lv-home .home-marketing-action .button { background: #ffa36c; }
+.lv-home .development-home { background: var(--lv-mint); }
+.lv-home .development-client-card, #novedades .news-card {
+  background: #fffefa; border-radius: 1.3rem; border: 1px solid #16392c17;
+  box-shadow: 0 9px 27px #0b261d0c; overflow: hidden;
+}
+.lv-home .development-client-copy h3 { color: var(--lv-title); font-family: var(--lv-display); }
+#novedades .news-intro h2, .lv-home .services-intro h2 { color: var(--lv-title); }
+#novedades .news-track { padding-bottom: 1rem; }
+
+/* Interiores: mantener las proporciones de las fotos y los controles originales. */
+body.marketing-page { --client-ink:#123831; --client-blue:#146853; --client-paper:#e3f2ec; }
+.marketing-page .marketing-service-hero, .projects-page .projects-hero { background: var(--lv-sky); }
+.marketing-page .marketing-section-nav { border-block-color: #aac6b8; }
+.marketing-page :is(.marketing-strategy, .case-team, .marketing-services) { background: var(--lv-ivory); }
+.marketing-page :is(.case-process, .marketing-productions) { background: var(--lv-mint); }
+.marketing-page .marketing-team-expanded .case-team-card { background: #fffdf7; border: 1px solid #d1dfd7; border-radius: 1.3rem; }
+.marketing-page .case-team-copy h3 { color: var(--lv-title); }
+.marketing-page .marketing-clients.section { background: var(--lv-dark); }
+.marketing-page .marketing-clients .client-proof-heading p { color: #ffbe93; }
+.marketing-page .marketing-clients .client-proof-heading h2 { color: #fffbf1; }
+.marketing-page .marketing-service-icons, .marketing-page .case-step { color: #146853; }
+.marketing-page .marketing-hero-copy h1 em, .training-page .training-page-hero h1 em, .projects-page .projects-hero h1 em { color: var(--lv-accent); }
+body.jubilarse-case .case-study-hero { background: var(--lv-sky); }
+body.jubilarse-case :is(.case-planning, .case-channels) { background: var(--lv-mint); }
+body.jubilarse-case :is(.case-diagnosis, .case-results) { background: var(--lv-ivory); }
+body.training-page, body.cv-page, body:has(.contact-page) { background: var(--lv-sky); }
+.training-page .training-modalities, .training-page .training-event-video, .projects-page .case-modules { background: var(--lv-mint); }
+.training-page .training-topics, .projects-page .projects-list { background: var(--lv-ivory); }
+.training-page .training-format { border-radius: 1.1rem; background: #fffdf7; }
+.training-page .training-approach h2 em, .training-page .training-approach li::before { color: #a8e8cf; }
+.training-page .training-next { background: var(--lv-dark); border-radius: 1.2rem; border: none; }
+.training-page .training-next .button { background: #ffa36c; color: #102f2b; }
+body.cv-page { --cv-green:#164e49; --cv-ink:#123831; --cv-mint:#a8e8cf; --cv-fog:#e3f2ec; --cv-paper:#f7f5ee; --cv-dark:#143b37; }
+.cv-page .cv-download { background: var(--lv-ivory); }
+.cv-page .cv-focus, .cv-page .cv-volunteer, .cv-page .cv-contact { background: var(--lv-mint); }
+.cv-page .cv-hero h1 em { color: var(--lv-accent); }
+main.contact-page #contact-form { background: #fffcf6; border-radius: 1.5rem; border: 1px solid #285a4726; box-shadow: 0 14px 45px #10382b0c; padding: clamp(1.25rem,3.5vw,3rem); }
+main.contact-page :is(input, select, textarea):not(.form-honeypot) { border-radius: .6rem; background: #fff; border-color: #99b6ad; }
+main.contact-page h1 em { color: var(--lv-accent); }
+
+@media (max-width: 1100px) {
+  body .site-header { padding-inline: 3.4%; gap: 1rem; }
+  body .site-header nav { font-size: .81rem; gap: .88rem; }
+  .site-header .brand { width: 178px; }
+  body .site-header nav .nav-contact { padding-inline: 1rem; }
+}
+@media (max-width: 860px) {
+  body .site-header { min-height: 76px; padding-inline: 5%; }
+  body .site-header nav { background: #f8f7ef; gap: .45rem; font-size: 1rem; }
+  .site-header .brand { width: min(54vw, 193px); }
+  .site-header > .text-link { font-size: .8rem; }
+  body .section { padding-block: 3.5rem; }
+  .lv-home .home-marketing-work { order: initial; }
+  .lv-home .home-marketing::before { width: 135%; top: 23%; }
+  body main .contact::before { width: 150%; }
+}
+@media (max-width: 620px) {
+  body .section { padding-block: 3rem; }
+  body .site-header { gap: .55rem; }
+  body .site-header:has(> .text-link) .brand { width: 47vw; }
+  .lv-home .service-strip > a:nth-child(n) { padding-block: 1.2rem .9rem; }
+  .lv-home :is(.training-home,.home-marketing,.development-home) h2.service-heading,
+  .lv-home .home-marketing .marketing-intro-copy h2.service-heading { font-size: clamp(2rem,8.25vw,2.6rem); }
+  .lv-training-photo figcaption { font-size: .8rem; }
+  .lv-home .home-marketing-collage { margin-bottom: .85rem; }
+  .lv-home .home-marketing-piece { padding: 4px; border-radius: .7rem; }
+  .lv-home .home-marketing-piece img { border-radius: .55rem; }
+  body main .button { font-size: .9rem; padding-inline: 1rem; }
+  .lv-home .lv-event .button { padding-inline: .9rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html, body { scroll-behavior: auto; }
+  .lv-home .service-strip > a, .lv-home .home-marketing-piece, .button { transition: none; }
+}
