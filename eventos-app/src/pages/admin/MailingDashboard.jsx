@@ -216,6 +216,7 @@ export default function MailingDashboard() {
               </button>
               {expanded && <div className="space-y-3 rounded-lg bg-[var(--color-refined-gray)] p-4 mb-4 text-sm">
                 <h3 className="font-bold">Historial de eventos</h3>
+                {!contact.events.length && <p>Suscripción sin inscripciones a eventos.</p>}
                 <ul className="space-y-1">{contact.events.map(event => <li key={event.id}>
                   {[event.title, formatDate(event.date), attendanceLabels[event.status]].filter(Boolean).join(' · ')}
                 </li>)}</ul>

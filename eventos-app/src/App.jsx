@@ -39,6 +39,7 @@ import ChatGptWorkBrochure from './pages/public/ChatGptWorkBrochure'
 import ChatGptWorkRegistrationDraft from './pages/public/ChatGptWorkRegistrationDraft'
 import EventFeedback from './pages/public/EventFeedback'
 import MailingUnsubscribe from './pages/public/MailingUnsubscribe'
+import MailingSubscribe from './pages/public/MailingSubscribe'
 
 // CRM Public Shared Portal
 import CrmClientPortal from './pages/public/CrmClientPortal'
@@ -141,6 +142,7 @@ export default function App() {
         <Route path="/evento/:slug/reporte" element={<EventReport isPublic={true} />} />
         <Route path="/encuesta/:slug" element={<EventFeedback />} />
         <Route path="/mailing/baja" element={<MailingUnsubscribe />} />
+        <Route path="/mailing/suscripcion" element={<MailingSubscribe />} />
         <Route path="/presentacion/:id" element={<CrmPresentationPlayer isPublic={true} />} />
 
         {/* CRM Client Shared Route */}

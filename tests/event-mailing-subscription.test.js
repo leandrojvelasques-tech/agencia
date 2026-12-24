@@ -1,0 +1,94 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { PGlite } = require('@electric-sql/pglite')
+const subscribe = require('../api/mailing-suscripcion')
+const { buildContactDirectory } = require('../lib/eventMailing')
+
+test('La suscripción directa requiere confirmar el email y funciona sin inscripciones', async t => {
+  const db = new PGlite()
+  t.after(() => db.close())
+  await db.exec(`
+    create role service_role bypassrls;
+    create role anon;
+    create role authenticated;
+    create schema event_mailing_private;
+    grant usage on schema event_mailing_private to service_role;
+    create table events (id uuid primary key, title text, slug text, event_date date);
+    create table participants (id int primary key, first_name text, last_name text, email text);
+    create table registrations (id uuid, event_id uuid, participant_id int, status text, registered_at timestamptz, survey_responses jsonb);
+    create table attendance (registration_id uuid, status text);
+  `)
+  const migration = name => readFileSync(join(__dirname, '../supabase/migrations', name), 'utf8')
+  await db.exec(migration('20261224175931_event_mailing_permissions.sql'))
+  await db.exec('alter table event_mailing_permissions add column consent_text text, add column consent_registration_id uuid')
+  await db.exec(migration('20261224192259_standalone_event_mailing_consent.sql'))
+  await db.exec('set role anon')
+  await assert.rejects(db.query("select public.confirm_event_invitations('anything')"), { code: '42501' })
+  await db.exec('set role service_role')
+  const delivered = []
+  process.env.VITE_SUPABASE_URL = 'https://fixture.invalid'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture'
+  process.env.BREVO_API_KEY = 'fixture'
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = JSON.parse(options.body)
+    if (url === 'https://api.brevo.com/v3/smtp/email') {
+      delivered.push(body)
+      return new Response(null, { status: 201 })
+    }
+    const rpc = url.pathname.split('/').pop()
+    assert.ok(['request_event_invitations', 'confirm_event_invitations'].includes(rpc))
+    const params = Object.keys(body).map((name, i) => name + ' => $' + (i+1))
+    const result = await db.query('select public.' + rpc + '(' + params.join(',') + ') as ok', Object.values(body))
+    return Response.json(result.rows[0].ok)
+  })
+  const send = (body, method = 'POST') => subscribe({
+    body, method, headers: { 'content-type': 'application/json', 'x-real-ip': '127.0.0.1' },
+  }, {
+    setHeader() {}, status(code) { this.code = code; return this },
+    json(data) { return { code: this.code, data } },
+  })
+  const getDirectory = async () => {
+    const permissions = (await db.query('select * from event_mailing_permissions')).rows
+    return buildContactDirectory([], permissions)
+  }
+  const request = () => send({ action: 'request', email: ' Ana@Example.test ' })
+  const confirm = token => send({ action: 'confirm', token })
+  const latest = () => delivered.at(-1).htmlContent.match(/suscripcion#([a-f0-9]{64})/)[1]
+
+  assert.equal((await request()).code, 200)
+  assert.equal((await request()).code, 200)
+  assert.equal(delivered.length, 1)
+  assert.deepEqual(delivered[0].to, [{ email: 'ana@example.test' }])
+  assert.deepEqual(await getDirectory(), [])
+  const token = latest()
+  assert.equal((await send({ token, action: 'confirm' }, 'GET')).code, 405)
+  assert.equal((await confirm('0'.repeat(64))).code, 410)
+  const results = await Promise.all([confirm(token), confirm(token)])
+  assert.deepEqual(results.map(r => r.code).sort(), [200, 410])
+  const [contact] = await getDirectory()
+  assert.equal(contact.permission, 'authorized')
+  assert.ok(contact.authorizedAt && contact.consentText && contact.permissionSource)
+  assert.deepEqual(contact.events, [])
+  assert.equal(contact.guest, false)
+  const merged = buildContactDirectory([{ email: 'ANA@example.test', first_name: 'Ana', event_id: 'old' }],
+    (await db.query('select * from event_mailing_permissions')).rows)
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].firstName, 'Ana')
+  assert.equal(merged[0].permission, 'authorized')
+
+  await request()
+  await db.exec("update event_mailing_private.subscription_requests set requested_at = now() - interval '25 hours'")
+  assert.equal((await confirm(latest())).code, 410)
+  await request()
+  await db.exec('update event_mailing_permissions set unsubscribed_at = now()')
+  assert.equal((await confirm(latest())).code, 410)
+  assert.equal((await getDirectory())[0].permission, 'unsubscribed')
+  await db.exec("update event_mailing_permissions set unsubscribed_at = now() - interval '1 hour'")
+  await request()
+  assert.equal((await confirm(latest())).code, 200)
+  assert.equal((await getDirectory())[0].permission, 'authorized')
+  await db.exec('reset role')
+  assert.equal((await db.query('select * from registrations')).rows.length, 0)
+})

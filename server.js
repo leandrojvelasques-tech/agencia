@@ -24,6 +24,7 @@ const apiHandlers = {
   'admin-reports': require('./api/admin-reports'),
   'admin-mailing': require('./api/admin-mailing'),
   'mailing-baja': require('./api/mailing-baja'),
+  'mailing-suscripcion': require('./api/mailing-suscripcion'),
 };
 
 const contentTypes = {
@@ -124,7 +125,7 @@ async function runApiHandler(req, res, handler, query) {
 }
 
 function isSpaRoute(pathname) {
-  return ['/admin', '/asistencia', '/crm', '/encuesta', '/evento', '/presupuesto', '/presentacion', '/brochure', '/mailing/baja']
+  return ['/admin', '/asistencia', '/crm', '/encuesta', '/evento', '/presupuesto', '/presentacion', '/brochure', '/mailing/baja', '/mailing/suscripcion']
     .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
