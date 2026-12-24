@@ -1,3 +1,5 @@
+import { downloadWorkbook } from './downloadWorkbook.js'
+
 const text = value => value == null ? '' : typeof value === 'boolean' ? (value ? 'Sí' : 'No') : typeof value === 'object' ? JSON.stringify(value) : String(value)
 
 export const isPresent = status => status === 'present' || status === 'late'
@@ -52,13 +54,5 @@ export async function downloadParticipants(event, registrations, attendance, onl
   const rows = participantRows(registrations, attendance, onlyPresent)
   if (!rows.length) throw new Error(onlyPresent ? 'No hay presentes registrados para descargar.' : 'No hay inscriptos para descargar.')
   const workbook = await createParticipantWorkbook(event, rows, onlyPresent)
-  const buffer = await workbook.xlsx.writeBuffer()
-  const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${onlyPresent ? 'presentes' : 'inscriptos'}_${(event.slug || 'evento').replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
+  await downloadWorkbook(workbook, `${onlyPresent ? 'presentes' : 'inscriptos'}_${(event.slug || 'evento').replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`)
 }

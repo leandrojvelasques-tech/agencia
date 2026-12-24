@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { downloadMailing } from '../../lib/mailingExport'
 
 const permissionLabels = { authorized: 'Autorizado', unknown: 'Sin autorización registrada', unsubscribed: 'Dado de baja' }
 const views = [
@@ -113,6 +114,8 @@ export default function MailingDashboard() {
   const [message, setMessage] = useState('')
   const [draft, setDraft] = useState(null)
   const [sending, setSending] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportNotice, setExportNotice] = useState('')
   const [delivered, setDelivered] = useState(null)
 
   useEffect(() => {
@@ -139,6 +142,23 @@ export default function MailingDashboard() {
     && (!contact.onlineOnly || selectedEvent?.max_capacity_virtual !== 0))
   const maxPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const visiblePage = Math.min(page, maxPage)
+
+  async function exportDirectory() {
+    if (exporting || saving || sending) return
+    setExporting(true)
+    setExportNotice('')
+    setError('')
+    try {
+      // Read the full directory again, independently of the active view or search.
+      const current = await mailingRequest()
+      await downloadMailing(current.contacts)
+      setExportNotice(`Excel generado con ${contactCount(current.contacts.length)} y su historial de eventos.`)
+    } catch (reason) {
+      setError(reason.message || 'No se pudo descargar la base. Volvé a intentarlo.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   function resetSelection() {
     setPage(0)
@@ -214,15 +234,24 @@ export default function MailingDashboard() {
           <h1 className="text-3xl font-extrabold text-[var(--color-deep-green)]">Mailing</h1>
           <p className="mt-1 text-sm">Contactos de eventos e invitaciones.</p>
         </div>
-        {directory && <button type="button" className="btn-primary" onClick={() => {
-          if (!editing) { resetSelection(); setStatus('authorized') }
-          setEditing(!editing)
-          setDraft(null)
-        }} disabled={sending || saving}>
-          {editing ? 'Cerrar invitación' : 'Preparar invitación'}
-        </button>}
+        {directory && <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+          <button type="button" className="btn-secondary w-full disabled:opacity-50 sm:w-auto"
+            onClick={exportDirectory} disabled={exporting || sending || saving}
+            title="Incluye todos los contactos, sin aplicar los filtros del panel">
+            <span className="material-symbols-outlined" aria-hidden="true">download</span>
+            {exporting ? 'Generando Excel…' : 'Descargar base completa en Excel'}
+          </button>
+          <button type="button" className="btn-primary w-full sm:w-auto" onClick={() => {
+            if (!editing) { resetSelection(); setStatus('authorized') }
+            setEditing(!editing)
+            setDraft(null)
+          }} disabled={sending || saving}>
+            {editing ? 'Cerrar invitación' : 'Preparar invitación'}
+          </button>
+        </div>}
       </header>
 
+      {exportNotice && <p role="status" className="text-sm font-semibold text-[var(--color-deep-green)]">{exportNotice}</p>}
       {error && <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-900">{error}
         {!directory && <button className="ml-3 font-bold underline" type="button" onClick={() => { setError(''); setReload(reload + 1) }}>Reintentar</button>}
       </div>}
