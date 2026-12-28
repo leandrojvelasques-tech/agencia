@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useState, useEffect, useMemo } from 'react'
 import { useStore } from '../../store/useStore'
-import { getProposalPath } from '../../../../shared/proposal-links.mjs'
+import { getProposalPublicPath } from '../../../../shared/proposal-links.mjs'
 
 const STATUS_CONFIG = {
   draft: { label: 'Borrador', color: 'gray', icon: 'edit_note' },
@@ -12,12 +12,6 @@ const STATUS_CONFIG = {
   completed_pending: { label: 'Finalizado (P. Pago)', color: 'amber', icon: 'pending_actions' },
   completed_paid: { label: 'Finalizado (Pagado)', color: 'emerald', icon: 'task_alt' },
   rejected: { label: 'Rechazado', color: 'red', icon: 'cancel' },
-}
-
-function getProposalPublicPath(proposal) {
-  const sourceText = [proposal?.description, proposal?.subtitle, proposal?.title].filter(Boolean).join(' ')
-  const versionCode = sourceText.match(/\b\d{4}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*-v\d{2}\b/i)?.[0]
-  return versionCode ? `/presupuesto/${versionCode.toLowerCase()}` : getProposalPath(proposal)
 }
 
 function ProposalLifecycleControls({ proposal, onStatusChange, onArchiveChange }) {

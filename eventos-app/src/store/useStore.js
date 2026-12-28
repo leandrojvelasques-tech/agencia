@@ -720,7 +720,7 @@ export const useStore = create((set, get) => ({
     set({ isLoading: true })
     const { data, error } = await supabase
       .from('crm_proposals')
-      .select('*, crm_clients(*)')
+      .select('*, crm_clients(*), crm_proposal_imports(source,source_url)')
       .order('created_at', { ascending: false })
     
     if (!error) {

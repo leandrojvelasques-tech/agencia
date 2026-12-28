@@ -4,6 +4,7 @@ const path = require('path');
 const { findAccess } = require('./private/monthlyReportAccess');
 const { renderHomeWorkshop } = require('./lib/homeWorkshop');
 const { handleEventChat } = require('./lib/eventChatHttp');
+const { serveProposalSite } = require('./lib/serveProposalSite');
 const handleRegistrationReader = require('./lib/eventRegistrationReader').createRegistrationHandler();
 
 const port = Number(process.env.PORT || 3000);
@@ -188,6 +189,7 @@ const server = http.createServer(async (req, res) => {
       return res.end('Not found');
     }
     if (staticProposalRoutes[pathname]) return sendFile(res, staticProposalRoutes[pathname]);
+    if (pathname.startsWith('/presupuesto/') && await serveProposalSite(req, res, pathname, contentTypes, setPrivateHeaders)) return;
     if (pathname === '/mailing/baja' || pathname === '/mailing/baja/') {
       setPrivateHeaders(res);
       res.setHeader('X-Frame-Options', 'DENY');
