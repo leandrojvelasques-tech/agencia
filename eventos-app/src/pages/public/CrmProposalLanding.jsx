@@ -108,7 +108,12 @@ export default function CrmProposalLanding({ previewProposal = null }) {
     cuenta: 'CA $ 00150846000113486326'
   }
 
-  const attachments = proposal.attachments || []
+  // Los enlaces de demostración se muestran en el encabezado, fuera de las descargas.
+  const resources = proposal.attachments || []
+  const isDemo = item => item.kind === 'demo' && item.type === 'text/uri-list'
+  const demo = resources.find(item => isDemo(item) &&
+    /^https:\/\/(?:www\.)?leandrovelasques\.com\.ar\//.test(item.url))
+  const attachments = resources.filter(item => !isDemo(item))
 
   return (
     <div className="proposal-document min-h-screen bg-[var(--color-refined-gray)] pb-16 relative">
@@ -225,6 +230,15 @@ export default function CrmProposalLanding({ previewProposal = null }) {
                 {isAccepted ? '✓ Aprobado' : isRejected ? '✘ Rechazado' : isRevisionRequested ? '✏ Cambios solicitados' : '⏳ Pendiente de revisión'}
               </span>
             </div>
+            {demo && (
+              <div className="proposal-demo">
+                <a href={demo.url} target="_blank" rel="noopener noreferrer" title="Abrir en otra pestaña">
+                  {demo.name || 'Ver demo'}
+                  <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
+                </a>
+                {demo.description && <p>{demo.description}</p>}
+              </div>
+            )}
           </div>
 
           <div className="border-t md:border-t-0 md:border-l border-[var(--color-deep-green)]/8 pt-4 md:pt-0 md:pl-6 space-y-2 min-w-[200px]">
