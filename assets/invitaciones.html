@@ -1,0 +1,70 @@
+  <div class="lv-invite__art" aria-hidden="true">
+    <svg viewBox="0 0 304 310" xmlns="http://www.w3.org/2000/svg" focusable="false">
+      <defs>
+        <linearGradient id="lv-paper" x1="0" x2=".4" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".69" stop-color="#fff"/><stop offset="1" stop-color="#e2e4db"/></linearGradient>
+        <linearGradient id="lv-flap" x1=".2" y1="0" x2=".8" y2=".9"><stop stop-color="#2c7967"/><stop offset="1" stop-color="#123f39"/></linearGradient>
+        <linearGradient id="lv-front" x1=".12" y1="0" x2=".84" y2=".9"><stop stop-color="#439780"/><stop offset="1" stop-color="#24715e"/></linearGradient>
+        <linearGradient id="lv-right" x1=".8" y1="0" x2=".6" y2="1"><stop stop-color="#459883"/><stop offset="1" stop-color="#1d5e50"/></linearGradient>
+        <linearGradient id="lv-left" x1=".1" y1="0" x2=".65" y2="1"><stop stop-color="#58a992"/><stop offset="1" stop-color="#276b5a"/></linearGradient>
+        <filter id="lv-soft" x="-45%" y="-45%" width="200%" height="220%"><feGaussianBlur stdDeviation="11"/></filter>
+        <filter id="lv-paper-lift" x="-30%" y="-35%" width="170%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#193e33" flood-opacity=".22"/></filter>
+        <pattern id="lv-stipple" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M1 1h.3M3 4h.3" stroke="white" stroke-width=".6" opacity=".22"/></pattern>
+      </defs>
+      <path d="M-22 103C18 60 62 74 44 102C27 127 1 80 62 52C119 25 204 89 246 35" stroke="#b86f4d" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round" fill="none"/>
+      <g transform="translate(237 23) rotate(-12)">
+        <path d="M0 9 61 -8 29 32 21 19Z" fill="#ef8650"/>
+        <path d="M21 19 61 -8 24 23 15 30Z" fill="#934328"/>
+        <path d="M15 30 18 15 61 -8 21 19Z" fill="#ba6039"/>
+        <path d="M0 9 61 -8 18 15Z" fill="#ffae71"/>
+      </g>
+      <path d="M63 247l192-26 4 30-185 31z" fill="#16493c" opacity=".28" filter="url(#lv-soft)"/>
+      <g transform="rotate(-9 148 182)">
+        <path d="M42 128Q42 123 48 119L141 48Q150 42 159 48L251 119Q256 123 256 128V250Q256 260 246 260H52Q42 260 42 250Z" fill="url(#lv-flap)"/>
+        <path d="M46 124 145 51Q150 48 155 51L253 124" fill="none" stroke="#8dbeaa" stroke-width="2" opacity=".7"/>
+        <path d="M42 127H256V249Q256 259 245 259H52Q42 259 42 249Z" fill="#14463e"/>
+      </g>
+      <g class="lv-letter">
+        <rect x="70" y="74" width="154" height="145" rx="6" fill="url(#lv-paper)" filter="url(#lv-paper-lift)"/>
+        <image href="/assets/triskel-invitaciones.png" x="101" y="76" width="92" height="84.46" preserveAspectRatio="xMidYMid meet"/>
+        <path d="M100 164h94m-83 10h72" stroke="#abcabc" stroke-linecap="round" stroke-width="3.5"/>
+      </g>
+      <g transform="rotate(-9 148 182)">
+        <path d="M43 123 148 191 255 123V248Q255 259 245 259H52Q43 259 43 249Z" fill="#0c4339" opacity=".17"/>
+        <path d="M42 125 152 200 48 259Q42 257 42 250Z" fill="url(#lv-left)"/>
+        <path d="M256 125 145 199 249 259Q256 257 256 250Z" fill="url(#lv-right)"/>
+        <path d="M43 128 145 198m110-70-103 70" fill="none" stroke="#8edab8" stroke-width="1.1"/>
+        <path d="M43 255 136 184Q149 175 162 184L255 255Q254 260 246 260H51Q45 260 43 255" fill="#103f36" opacity=".17"/>
+        <path d="M43 255 138 189Q149 181 160 189L255 255Q253 260 246 260H52Q45 260 43 255Z" fill="url(#lv-front)"/>
+        <path d="M44 255 138 189Q149 181 160 189L254 255" fill="none" stroke="#8bccad" stroke-width="1.3" opacity=".9"/>
+        <path d="M42 126 138 189Q149 181 160 189L256 126V250Q256 260 246 260H52Q42 260 42 250Z" fill="url(#lv-stipple)"/>
+      </g>
+      <g fill="none" stroke="#b86f4d" stroke-width="3.6" stroke-linecap="round">
+        <path d="m243 83 11-16m-2 25 19-7m-14 18 12 3"/>
+      </g>
+    </svg>
+  </div>
+  <div class="lv-invite__copy">
+    <p class="lv-invite__tag">{{category}}</p>
+    <{{heading}} id="lv-invite-title">¿Te aviso del <span>próximo <span class="lv-invite__ink">encuentro?<svg viewBox="0 0 220 13" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 Q95 -3 218 6 Q132 2 28 12Z" fill="#b86f4d"/></svg></span></span></{{heading}}>
+    <p class="lv-invite__body">Cuando organice una charla o un taller sobre IA, te mando por email la fecha y el enlace de inscripción.</p>
+  </div>
+  <div class="lv-invite__action">
+    <form method="post" action="/api/mailing-suscripcion" id="lv-invite-form" aria-label="Suscripción a invitaciones a eventos" aria-describedby="lv-invite-hint" novalidate>
+      <div class="lv-invite__pair">
+        <label>Nombre<input required name="firstName" autocomplete="given-name" placeholder="Tu nombre" maxlength="80" pattern=".*\S.*"></label>
+        <label>Apellido<input required name="lastName" autocomplete="family-name" placeholder="Tu apellido" maxlength="80" pattern=".*\S.*"></label>
+      </div>
+      <label>Email<input required type="email" name="email" autocomplete="email" inputmode="email" placeholder="nombre@ejemplo.com" maxlength="254"></label>
+      <p role="alert" id="lv-invite-error" hidden></p>
+      <button type="submit" class="lv-invite__submit">Quiero recibir invitaciones
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      </button>
+      <p id="lv-invite-hint">Confirmá la suscripción desde tu email. Podés darte de baja cuando quieras.</p>
+    </form>
+    <div class="lv-invite__success" hidden role="status" tabindex="-1">
+      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 44 44" fill="none" stroke="#146853" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="22" cy="22" r="19"/><path d="m13 22 6 6 12-13"/></svg>
+      <h3>Revisá tu correo</h3>
+      <p>Abrí el enlace que te enviamos a <strong></strong> y confirmá la suscripción en las próximas 24 horas. Si no lo encontrás, revisá el correo no deseado. Podés pedir otro enlace en cinco minutos.</p>
+      <button type="button" class="lv-invite__again">Cambiar el email o pedir otro enlace</button>
+    </div>
+  </div>

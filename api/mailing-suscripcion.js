@@ -31,12 +31,12 @@ async function callSubscription(name, args) {
   return mailingRest('rpc/' + name, {}, { method: 'POST', body: JSON.stringify(args) })
 }
 
-async function requestLink(email, profile) {
-  const token = (profile ? 'online-' : '') + randomBytes(32).toString('hex')
-  const wording = profile ? onlineConsent : consent
-  const created = await callSubscription(profile ? 'request_named_event_invitations' : 'request_event_invitations', {
+async function requestLink(email, profile, onlineOnly) {
+  const token = (onlineOnly ? 'online-' : '') + randomBytes(32).toString('hex')
+  const wording = onlineOnly ? onlineConsent : consent
+  const created = await callSubscription('request_named_event_invitations', {
     p_email: email, p_token_hash: tokenHash(token), p_consent_text: wording,
-    ...profile,
+    ...profile, p_online_only: onlineOnly,
   })
   if (!created) return
 
@@ -48,7 +48,7 @@ async function requestLink(email, profile) {
       '\n\nEl enlace vence en 24 horas. Si no lo pediste, ignorá este correo.',
     htmlContent: `<div style="max-width:520px;margin:auto;padding:24px;font:16px/1.55 Arial,sans-serif;color:#102f47">
       <p>Hola, ¿cómo estás?</p>
-      <p>Recibimos un pedido para que te lleguen por email las invitaciones a próximos eventos${profile ? ' online' : ''} del Lic. Leandro Velasques.</p>
+      <p>Recibimos un pedido para que te lleguen por email las invitaciones a próximos eventos${onlineOnly ? ' online' : ''} del Lic. Leandro Velasques.</p>
       <p>Si fuiste vos, abrí el enlace y confirmá en la página.</p>
       <p><a href="${link}" style="display:inline-block;background:#082943;padding:12px 22px;border-radius:24px;color:white;text-decoration:none;font-weight:bold">Revisar mi suscripción</a></p>
       <p style="font-size:14px;color:#4f535b">El enlace vence en 24 horas. Si no lo pediste, ignorá este correo.</p>
@@ -77,15 +77,15 @@ module.exports = async (req, res) => {
     if (action !== 'request' || !emailPattern.test(email) || /[,;<>]/.test(email)) {
       return res.status(400).json({ error: 'Revisá tu dirección de email.' })
     }
-    let profile
-    if (req.body.origin === 'home') {
-      const firstName = cleanName(req.body.firstName)
-      const lastName = cleanName(req.body.lastName)
-      if (!firstName || !lastName) return res.status(400).json({ error: 'Revisá tu nombre y apellido.' })
-      profile = { p_first_name: firstName, p_last_name: lastName }
+    const { origin } = req.body
+    if (origin !== 'home' && origin !== 'direct') {
+      return res.status(400).json({ error: 'Actualizá la página y completá el formulario de suscripción.' })
     }
+    const firstName = cleanName(req.body.firstName)
+    const lastName = cleanName(req.body.lastName)
+    if (!firstName || !lastName) return res.status(400).json({ error: 'Revisá tu nombre y apellido.' })
     if (!withinLimit(req)) return res.status(429).json({ error: 'Esperá un minuto antes de volver a intentarlo.' })
-    await requestLink(email, profile)
+    await requestLink(email, { p_first_name: firstName, p_last_name: lastName }, origin === 'home')
     return res.status(200).json({ requested: true })
   } catch {
     return res.status(503).json({ error: 'No pudimos completar el pedido. Volvé a intentarlo en cinco minutos.' })

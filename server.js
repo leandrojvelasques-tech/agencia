@@ -10,6 +10,8 @@ const handleRegistrationReader = require('./lib/eventRegistrationReader').create
 const port = Number(process.env.PORT || 3000);
 const rootDir = __dirname;
 const appDir = path.join(rootDir, '_app');
+const homeInvitations = fs.readFileSync(path.join(rootDir, 'assets/invitaciones.html'), 'utf8')
+  .replaceAll('{{heading}}', 'h2').replace('{{category}}', 'Eventos online');
 
 const apiHandlers = {
   'event-assistant-context': require('./api/event-assistant-context'),
@@ -204,7 +206,7 @@ const server = http.createServer(async (req, res) => {
     // for its explicit SPA routes, including /admin.
     if (pathname === '/' || pathname === '/index.html') {
       const html = await fs.promises.readFile(path.join(rootDir, 'index.html'), 'utf8');
-      const renderedHtml = await renderHomeWorkshop(html);
+      const renderedHtml = await renderHomeWorkshop(html.replace('<!-- form-invitaciones -->', homeInvitations));
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
       return res.end(renderedHtml);

@@ -26,7 +26,15 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
   await db.exec(migration('20261224192259_standalone_event_mailing_consent.sql'))
   await db.exec(migration('20261224195455_mailing_manual_contacts_and_opt_out.sql'))
   await db.exec(migration('20261224210523_home_event_subscription_names.sql'))
+  // Links issued by the previous version must keep their original scope.
+  const legacyDirect = 'a'.repeat(64)
+  const legacyHome = 'online-' + 'b'.repeat(64)
+  const digest = token => require('node:crypto').createHash('sha256').update(token).digest('hex')
+  await db.query("select request_event_invitations('old@example.test', $1, 'Eventos')", [digest(legacyDirect)])
+  await db.query("select request_named_event_invitations('old-home@example.test', $1, 'Eventos online', 'Sol', 'Paz')", [digest(legacyHome)])
+  await db.exec(migration('20261229205000_direct_subscription_names.sql'))
   await db.exec('set role anon')
+  await assert.rejects(db.query("select public.request_named_event_invitations('a','b','c','d','e',false)"), { code: '42501' })
   await assert.rejects(db.query("select public.confirm_event_invitations('anything')"), { code: '42501' })
   await assert.rejects(db.query("select public.request_named_event_invitations('a','b','c','d','e')"), { code: '42501' })
   await db.exec('set role service_role')
@@ -56,10 +64,16 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
     const permissions = (await db.query('select * from event_mailing_permissions')).rows
     return buildContactDirectory([], permissions)
   }
-  const request = () => send({ action: 'request', email: ' Ana@Example.test ' })
+  const direct = { action: 'request', origin: 'direct', firstName: ' Ana ', lastName: ' Del  Río ', email: ' Ana@Example.test ' }
+  const request = () => send(direct)
   const confirm = token => send({ action: 'confirm', token })
   const latest = () => delivered.at(-1).htmlContent.match(/suscripcion#([a-f0-9]{64})/)[1]
 
+  for (const invalid of [{firstName:undefined}, {lastName:' '}, {firstName:'<b>Sol</b>'}, {lastName:'x'.repeat(81)}, {origin:'other'}]) {
+    assert.equal((await send({ ...direct, ...invalid })).code, 400)
+  }
+  assert.equal((await send({ action:'request', email:'ana@example.test' })).code, 400)
+  assert.equal(delivered.length, 0)
   assert.equal((await request()).code, 200)
   assert.equal((await request()).code, 200)
   assert.equal(delivered.length, 1)
@@ -75,6 +89,13 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
   assert.ok(contact.authorizedAt && contact.consentText && contact.permissionSource)
   assert.deepEqual(contact.events, [])
   assert.equal(contact.guest, false)
+  assert.equal(contact.firstName, 'Ana')
+  assert.equal(contact.lastName, 'Del Río')
+  assert.equal(contact.onlineOnly, false)
+  assert.match(contact.permissionSource, /Suscripción directa/)
+  assert.doesNotMatch(contact.consentText, /online/)
+  assert.doesNotMatch(delivered[0].htmlContent, /eventos online/)
+  assert.doesNotMatch(delivered[0].textContent, /eventos online/)
   const merged = buildContactDirectory([{ email: 'ANA@example.test', first_name: 'Ana', event_id: 'old' }],
     (await db.query('select * from event_mailing_permissions')).rows)
   assert.equal(merged.length, 1)
@@ -82,7 +103,7 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
   assert.equal(merged[0].permission, 'authorized')
 
   await request()
-  await db.exec("update event_mailing_private.subscription_requests set requested_at = now() - interval '25 hours'")
+  await db.exec("update event_mailing_private.subscription_requests set requested_at = now() - interval '25 hours' where email = 'ana@example.test'")
   assert.equal((await confirm(latest())).code, 410)
   await request()
   await db.exec('update event_mailing_permissions set unsubscribed_at = now()')
@@ -130,6 +151,20 @@ test('La suscripción directa requiere confirmar el email y funciona sin inscrip
   assert.equal(known[0].permission, 'authorized')
   assert.equal(known[0].firstName, 'María')
   assert.equal(known[0].lastName, "O'Neill")
+  assert.equal((await confirm(legacyDirect)).code, 200)
+  assert.equal((await confirm(legacyHome)).code, 200)
+  const directory = await getDirectory()
+  const oldHome = directory.find(c => c.email === 'old-home@example.test')
+  assert.equal(oldHome.onlineOnly, true)
+  assert.equal(oldHome.firstName, 'Sol')
+  assert.equal(directory.find(c => c.email === 'old@example.test').onlineOnly, false)
+  // Reconfirming on the standalone page may fill in a name, never widen existing consent.
+  await send({ ...direct, email: oldHome.email, firstName: 'Sol María' })
+  assert.equal((await confirm(latest())).code, 200)
+  const refreshed = (await getDirectory()).filter(c => c.email === oldHome.email)
+  assert.equal(refreshed.length, 1)
+  assert.equal(refreshed[0].firstName, 'Sol María')
+  assert.equal(refreshed[0].onlineOnly, true)
   await db.exec('reset role')
   assert.equal((await db.query('select * from registrations')).rows.length, 0)
 })

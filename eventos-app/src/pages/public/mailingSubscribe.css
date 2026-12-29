@@ -1,0 +1,39 @@
+.lv-subscribe {
+  --lv-display: 'Plus Jakarta Sans', sans-serif;
+  --body: Inter, sans-serif;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(22px, 5vw, 74px) clamp(14px, 4vw, 56px);
+  background: #f7faf8;
+}
+.lv-subscribe__brand {
+  display: block;
+  width: min(210px, 55vw);
+  margin-bottom: clamp(24px, 4vw, 48px);
+}
+.lv-subscribe__brand img { display:block; width:100%; height:auto }
+.lv-subscribe.lv-home .lv-invite {
+  width: min(100%, 1240px);
+  margin: 0;
+  box-shadow: inset 0 0 0 1px #24554b16, 0 12px 44px #1743320b;
+}
+.lv-subscribe.lv-home .lv-invite.lv-subscribe__confirm {
+  display: block;
+  max-width: 560px;
+  padding: clamp(24px, 4vw, 48px);
+}
+.lv-subscribe__confirm .lv-invite__tag { position:static; margin-bottom:16px }
+.lv-subscribe.lv-home .lv-subscribe__confirm #lv-invite-title {
+  font-size: clamp(1.8rem, 6.8cqw, 2.2rem);
+  line-height: 1.14;
+  margin-bottom: 20px;
+}
+.lv-subscribe__confirm .lv-invite__again { text-align:center }
+@media (max-width: 790px) {
+  .lv-subscribe {justify-content: flex-start}
+  .lv-subscribe .lv-invite .lv-invite__action {min-height: 0}
+}
